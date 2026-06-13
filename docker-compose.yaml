@@ -1,0 +1,9 @@
+services:
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    container_name: mailhog2
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+    mem_limit: 64m

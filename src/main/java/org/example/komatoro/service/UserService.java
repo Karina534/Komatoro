@@ -5,6 +5,7 @@ import org.example.komatoro.dto.response.user.UserDTOResponse;
 import org.example.komatoro.dto.response.user.UserWithSettingsDtoResponse;
 import org.example.komatoro.exeption.AccountWithEmailAlreadyExist;
 import org.example.komatoro.exeption.NotFoundException;
+import org.example.komatoro.mail.OnRegistrationCompleteEvent;
 import org.example.komatoro.mapper.UserMapper;
 import org.example.komatoro.dto.request.user.UserCreateDTORequest;
 import org.example.komatoro.dto.request.userSettings.UserSettingsDTORequest;
@@ -15,11 +16,14 @@ import org.example.komatoro.repository.IUserRepository;
 import org.example.komatoro.security.CustomUserDetails;
 import org.example.komatoro.security.jwt.TokenUser;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Locale;
 import java.util.Optional;
 
 @Slf4j
@@ -30,18 +34,22 @@ public class UserService implements IUserService{
     private final IUserSettingsService settingsService;
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
+    private final ApplicationEventPublisher eventPublisher;
+
+    @Value("${app.base-url}")
+    private String appUrl;
 
     @Autowired
-    public UserService(IUserRepository repository, IUserSettingsService settingsService, UserMapper userMapper, PasswordEncoder passwordEncoder) {
+    public UserService(IUserRepository repository, IUserSettingsService settingsService, UserMapper userMapper, PasswordEncoder passwordEncoder, ApplicationEventPublisher eventPublisher) {
         this.repository = repository;
         this.settingsService = settingsService;
         this.userMapper = userMapper;
         this.passwordEncoder = passwordEncoder;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
-    public UserDTOResponse registration(UserCreateDTORequest userCreateDTO) {
-        log.debug("Try registration user with email {}", userCreateDTO.email());
+    public UserDTOResponse registration(UserCreateDTORequest userCreateDTO, Locale locale) {
 
         Optional<User> user = repository.findByEmail(userCreateDTO.email());
         if (user.isPresent()){
@@ -54,7 +62,8 @@ public class UserService implements IUserService{
         createdUser.setPassword(passwordEncoder.encode(createdUser.getPassword()));
         User savedUser = repository.save(createdUser);
 
-        log.debug("Made userDTO for repository for registration for user email {}", userCreateDTO.email());
+        eventPublisher.publishEvent(new OnRegistrationCompleteEvent(savedUser.getEmail(), appUrl, locale));
+
         return userMapper.toResponse(savedUser);
     }
 

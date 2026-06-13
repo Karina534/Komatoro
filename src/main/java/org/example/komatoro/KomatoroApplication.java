@@ -2,8 +2,10 @@ package org.example.komatoro;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableAsync;
 
 @SpringBootApplication
+@EnableAsync
 public class KomatoroApplication {
 
     public static void main(String[] args) {
@@ -19,3 +21,8 @@ public class KomatoroApplication {
 //TODO: Добавить подтверждение почты
 //TODO: Добавить тестирвоание
 
+
+// Функциональные требования и нет
+// API Gate way (Tyk, Kong)
+// C4 диаграммы
+// Rate limit, circule breaker

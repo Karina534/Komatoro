@@ -97,6 +97,7 @@ public class TomatoSession extends BaseEntity{
         if (this.lastResumeTime == null && this.status == TomatoStatus.RUNNING){
             lastResumeTime = this.startTime;
         }
+        //TODO: Перенести в сервис
         if (task == null && type == null){
             type = TomatoType.TIMER;
         }
