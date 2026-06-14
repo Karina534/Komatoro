@@ -117,7 +117,7 @@ public class SecurityConfig {
                     .csrf(AbstractHttpConfigurer::disable)
                     .httpBasic(AbstractHttpConfigurer::disable)
                     .authorizeHttpRequests(authorize -> authorize
-                            .requestMatchers("/api/v1/users/registration", "/error").permitAll()
+                            .requestMatchers("/api/v1/users/registration", "/api/v1/users/emailConfirm", "/error").permitAll()
                             .requestMatchers("/swagger-ui/**").permitAll()
                             .anyRequest().hasAnyAuthority("ROLE_USER", "ROLE_ADMIN"))
                     .with(jwtAuthenticationConfigurer, Customizer.withDefaults())

@@ -57,12 +57,10 @@ public class RequestJwtTokenFilter extends OncePerRequestFilter {
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
-        System.out.println("------------------------------------");
+
         if (this.requestMatcher.matches(request)){
-            System.out.println("Request matches for jwt: " + request);
             if (this.securityContextRepository.containsContext(request)){
                 var context = securityContextRepository.loadDeferredContext(request).get();
-                System.out.println("Authentication: " + context.getAuthentication());
                 if (context != null && !(context.getAuthentication() instanceof AnonymousAuthenticationToken)){
 
                     var authentication = context.getAuthentication();

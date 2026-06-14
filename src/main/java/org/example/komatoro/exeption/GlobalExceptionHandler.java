@@ -4,9 +4,11 @@ import jakarta.persistence.OptimisticLockException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.env.Environment;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mail.MailException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -147,5 +149,40 @@ public class GlobalExceptionHandler {
                 .build();
 
         return ResponseEntity.status(HttpStatus.CONFLICT).body(errorResponse);
+    }
+
+    // Частый вариант optimistic-lock конфликта в Spring Data / Hibernate
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleObjectOptimisticLockingFailureException(
+            ObjectOptimisticLockingFailureException ex,
+            HttpServletRequest request){
+
+        String activeProfile = environment.getProperty("spring.profiles.active", "default");
+        boolean isDev = "dev".equals(activeProfile);
+        log.warn("Optimistic lock exception by path: {}", request.getRequestURI(), ex);
+
+        ErrorResponse errorResponse = ErrorResponse.builder()
+                .code("CONCURRENT_MODIFICATION")
+                .message(isDev ? ex.getMessage() : "The resource change failed, please repeat later.")
+                .path(request.getRequestURI())
+                .timestamp(Instant.now())
+                .build();
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(errorResponse);
+    }
+
+    // Обработка ошибок при отправке сообщений на почту
+    @ExceptionHandler(MailException.class)
+    public ResponseEntity<ErrorResponse> handleMailException(MailException ex, HttpServletRequest request){
+        log.error("Mail sending error at path {}: ", request.getRequestURI(), ex);
+
+        ErrorResponse errorResponse = ErrorResponse.builder()
+                .code("MAIL_SENDING_ERROR")
+                .message("Failed to send email, please try again later.")
+                .path(request.getRequestURI())
+                .timestamp(Instant.now())
+                .build();
+
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(errorResponse);
     }
 }

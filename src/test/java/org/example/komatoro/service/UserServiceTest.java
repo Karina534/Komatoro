@@ -6,10 +6,13 @@ import org.example.komatoro.dto.response.user.UserDTOResponse;
 import org.example.komatoro.dto.response.user.UserWithSettingsDtoResponse;
 import org.example.komatoro.exeption.AccountWithEmailAlreadyExist;
 import org.example.komatoro.exeption.NotFoundException;
+import org.example.komatoro.mail.OnRegistrationCompleteEvent;
 import org.example.komatoro.mapper.UserMapper;
+import org.example.komatoro.model.EmailVerificationToken;
 import org.example.komatoro.model.Role;
 import org.example.komatoro.model.User;
 import org.example.komatoro.model.UserSettings;
+import org.example.komatoro.repository.IEmailVerificationTokenRepository;
 import org.example.komatoro.repository.IUserRepository;
 import org.example.komatoro.security.CustomUserDetails;
 import org.example.komatoro.security.jwt.TokenUser;
@@ -20,12 +23,16 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.Instant;
 import java.util.Collections;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
@@ -39,6 +46,8 @@ class UserServiceTest {
     @Mock private IUserSettingsService settingsService;
     @Mock private UserMapper userMapper;
     @Mock private PasswordEncoder passwordEncoder;
+    @Mock private ApplicationEventPublisher publisher;
+    @Mock private IEmailVerificationTokenRepository verificationTokenRepository;
     @InjectMocks private UserService userService;
 
     private static User testUser;
@@ -85,14 +94,22 @@ class UserServiceTest {
                 testUser.getCreatedAt(), testUser.isVerified()
         );
 
+        EmailVerificationToken verificationToken = new EmailVerificationToken(
+                UUID.randomUUID().toString(),
+                Instant.now().plusSeconds(24 * 60 * 60),
+                testUser
+        );
+
         doReturn(Optional.empty()).when(repository).findByEmail(USER_EMAIL);
         doReturn(testUser).when(userMapper).dtoCreateToEntity(request);
         doReturn(ENCODED_PASSWORD).when(passwordEncoder).encode(PASSWORD);
         doReturn(testUser).when(repository).save(any(User.class));
+        doReturn(verificationToken).when(verificationTokenRepository).save(any(EmailVerificationToken.class));
+        doNothing().when(publisher).publishEvent(any(OnRegistrationCompleteEvent.class));
         doReturn(expectedResponse).when(userMapper).toResponse(testUser);
 
         // when
-        UserDTOResponse response = userService.registration(request);
+        UserDTOResponse response = userService.registration(request, Locale.ENGLISH);
 
         // then
         assertNotNull(response);
@@ -101,6 +118,8 @@ class UserServiceTest {
         verify(repository).findByEmail(USER_EMAIL);
         verify(userMapper).dtoCreateToEntity(request);
         verify(passwordEncoder).encode(PASSWORD);
+        verify(verificationTokenRepository).save(any(EmailVerificationToken.class));
+        verify(publisher).publishEvent(any(OnRegistrationCompleteEvent.class));
         verify(repository).save(argThat(user -> {
             assertThat(user.getDailyStats()).isNotNull();
             assertThat(user.getSettings()).isNotNull();
@@ -118,13 +137,14 @@ class UserServiceTest {
 
         doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
 
-        assertThatThrownBy(() -> userService.registration(request))
+        assertThatThrownBy(() -> userService.registration(request, Locale.ENGLISH))
                 .isInstanceOf(AccountWithEmailAlreadyExist.class);
 
         verify(repository).findByEmail(USER_EMAIL);
         verify(userMapper, never()).dtoCreateToEntity(any());
         verify(passwordEncoder, never()).encode(any());
         verify(repository, never()).save(any(User.class));
+        verify(publisher, never()).publishEvent(any(OnRegistrationCompleteEvent.class));
     }
 
     @Test

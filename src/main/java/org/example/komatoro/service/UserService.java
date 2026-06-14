@@ -1,28 +1,37 @@
 package org.example.komatoro.service;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.komatoro.dto.response.user.UserDTOResponse;
 import org.example.komatoro.dto.response.user.UserWithSettingsDtoResponse;
 import org.example.komatoro.exeption.AccountWithEmailAlreadyExist;
 import org.example.komatoro.exeption.NotFoundException;
+import org.example.komatoro.mail.OnRegistrationCompleteEvent;
 import org.example.komatoro.mapper.UserMapper;
 import org.example.komatoro.dto.request.user.UserCreateDTORequest;
 import org.example.komatoro.dto.request.userSettings.UserSettingsDTORequest;
+import org.example.komatoro.model.EmailVerificationToken;
 import org.example.komatoro.model.User;
 import org.example.komatoro.model.UserDailyStats;
 import org.example.komatoro.model.UserSettings;
+import org.example.komatoro.repository.IEmailVerificationTokenRepository;
 import org.example.komatoro.repository.IUserRepository;
 import org.example.komatoro.security.CustomUserDetails;
 import org.example.komatoro.security.jwt.TokenUser;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 
 @Slf4j
+@RequiredArgsConstructor
 @Transactional
 @Service
 public class UserService implements IUserService{
@@ -30,18 +39,14 @@ public class UserService implements IUserService{
     private final IUserSettingsService settingsService;
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
+    private final ApplicationEventPublisher eventPublisher;
+    private final IEmailVerificationTokenRepository emailVerificationTokenRepository;
 
-    @Autowired
-    public UserService(IUserRepository repository, IUserSettingsService settingsService, UserMapper userMapper, PasswordEncoder passwordEncoder) {
-        this.repository = repository;
-        this.settingsService = settingsService;
-        this.userMapper = userMapper;
-        this.passwordEncoder = passwordEncoder;
-    }
+    @Value("${app.base-url}")
+    private String appUrl;
 
     @Override
-    public UserDTOResponse registration(UserCreateDTORequest userCreateDTO) {
-        log.debug("Try registration user with email {}", userCreateDTO.email());
+    public UserDTOResponse registration(UserCreateDTORequest userCreateDTO, Locale locale) {
 
         Optional<User> user = repository.findByEmail(userCreateDTO.email());
         if (user.isPresent()){
@@ -54,7 +59,16 @@ public class UserService implements IUserService{
         createdUser.setPassword(passwordEncoder.encode(createdUser.getPassword()));
         User savedUser = repository.save(createdUser);
 
-        log.debug("Made userDTO for repository for registration for user email {}", userCreateDTO.email());
+        String token = UUID.randomUUID().toString();
+        EmailVerificationToken verificationToken = new EmailVerificationToken(
+                token,
+                Instant.now().plusSeconds(24 * 60 * 60), // токен действителен 24 часа
+                savedUser
+        );
+        emailVerificationTokenRepository.save(verificationToken);
+
+        eventPublisher.publishEvent(new OnRegistrationCompleteEvent(savedUser.getEmail(), token, appUrl, locale));
+
         return userMapper.toResponse(savedUser);
     }
 
