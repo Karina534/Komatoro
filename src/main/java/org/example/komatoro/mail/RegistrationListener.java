@@ -14,7 +14,6 @@ public class RegistrationListener {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onApplicationEvent(OnRegistrationCompleteEvent event) {
-        System.out.println("Listener for sanding email");
-        this.mailVerificationService.confirmRegistration(event.getEmail(), event.getAppUrl(), event.getLocale());
+        this.mailVerificationService.confirmRegistration(event.getEmail(), event.getToken(), event.getAppUrl(), event.getLocale());
     }
 }

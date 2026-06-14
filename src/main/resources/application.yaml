@@ -41,7 +41,8 @@ logging:
 jwt:
   access-token-key: ${JWT_ACCESS_KEY}
   refresh-token-key: ${JWT_REFRESH_KEY}
-  email-token-key: ${JWT_EMAIL_KEY}
+
 
 app:
   base-url: 'http://localhost:8080'
+  email-confirm-url: '/api/v1/users/emailConfirm'

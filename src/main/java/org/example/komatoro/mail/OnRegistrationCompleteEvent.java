@@ -10,12 +10,14 @@ import java.util.Locale;
 @Getter
 public class OnRegistrationCompleteEvent extends ApplicationEvent {
     private final String email;
+    private final String token;
     private final String appUrl;
     private final Locale locale;
 
-    public OnRegistrationCompleteEvent(String email, String appUrl, Locale locale) {
+    public OnRegistrationCompleteEvent(String email, String token, String appUrl, Locale locale) {
         super(email);
         this.email = email;
+        this.token = token;
         this.appUrl = appUrl;
         this.locale = locale;
     }

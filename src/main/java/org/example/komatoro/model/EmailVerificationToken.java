@@ -37,13 +37,17 @@ public class EmailVerificationToken extends BaseEntity {
         if (expiryAt == null) {
             expiryAt = Instant.now().plusSeconds(24 * 60); // по умолчанию токен действителен сутки
         }
+        if (createdAt == null){
+            createdAt = Instant.now();
+        }
+        if (updatedAt == null){
+            updatedAt = Instant.now();
+        }
     }
 
     @PreUpdate
     protected void preUpdate() {
-        if (updatedAt == null) {
-            updatedAt = Instant.now();
-        }
+        updatedAt = Instant.now();
     }
 
     public EmailVerificationToken(String token, Instant expiryAt, User user) {

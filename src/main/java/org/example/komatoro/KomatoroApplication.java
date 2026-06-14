@@ -20,9 +20,3 @@ public class KomatoroApplication {
 //TODO: Добавить смену пароля
 //TODO: Добавить подтверждение почты
 //TODO: Добавить тестирвоание
-
-
-// Функциональные требования и нет
-// API Gate way (Tyk, Kong)
-// C4 диаграммы
-// Rate limit, circule breaker

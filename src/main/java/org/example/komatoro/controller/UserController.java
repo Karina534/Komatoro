@@ -12,6 +12,7 @@ import org.example.komatoro.mapper.UserMapper;
 import org.example.komatoro.repository.IUserDailyStatsRepository;
 import org.example.komatoro.repository.IUserRepository;
 import org.example.komatoro.repository.IUserSettingsRepository;
+import org.example.komatoro.service.IMailVerificationService;
 import org.example.komatoro.service.IUserService;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.ResponseEntity;
@@ -29,8 +30,11 @@ import java.util.Locale;
 @RequestMapping("/api/v1/users")
 public class UserController {
     private final IUserService userService;
-    public UserController(IUserService userService) {
+    private final IMailVerificationService mailVerificationService;
+
+    public UserController(IUserService userService, IMailVerificationService mailVerificationService) {
         this.userService = userService;
+        this.mailVerificationService = mailVerificationService;
     }
 
     @PostMapping("/registration")
@@ -51,6 +55,22 @@ public class UserController {
             ){
         UserWithSettingsDtoResponse response = userService.updateSettings(userDetails, request);
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/emailConfirm")
+    public ResponseEntity<?> confirmEmail(
+            @RequestParam("token") String token
+    ){
+        mailVerificationService.verifyEmailToken(token);
+        return ResponseEntity.ok("Email confirmed successfully");
+    }
+
+    @GetMapping("/emailToken")
+    public ResponseEntity<?> resendEmailToken(
+            @AuthenticationPrincipal UserDetails userDetails
+    ){
+        mailVerificationService.resendEmailToken(userDetails, Locale.ENGLISH);
+        return ResponseEntity.ok("Verification email resent successfully");
     }
 }
 

@@ -3,6 +3,7 @@ package org.example.komatoro.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.example.komatoro.dto.request.user.UserCreateDTORequest;
 import org.example.komatoro.dto.request.userSettings.UserSettingsDTORequest;
+import org.example.komatoro.mail.sender.IMailSender;
 import org.example.komatoro.model.Role;
 import org.example.komatoro.utils.JwtTestUtil;
 import org.junit.jupiter.api.Test;
@@ -12,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -35,6 +37,8 @@ class UserControllerIT {
 
     @Autowired
     ObjectMapper objectMapper;
+
+    @MockitoBean IMailSender mailSender;
 
     @Test
     void registration_RequestIsValid_ReturnUserDto() throws Exception{
