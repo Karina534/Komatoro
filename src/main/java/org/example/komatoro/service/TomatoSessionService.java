@@ -10,7 +10,6 @@ import org.example.komatoro.model.*;
 import org.example.komatoro.repository.ITaskRepository;
 import org.example.komatoro.repository.ITomatoSessionRepository;
 import org.example.komatoro.repository.IUserRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

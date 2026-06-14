@@ -55,9 +55,4 @@ public class EmailVerificationToken extends BaseEntity {
         this.expiryAt = expiryAt;
         this.user = user;
     }
-
-    public EmailVerificationToken(String token, User user) {
-        this.token = token;
-        this.user = user;
-    }
 }

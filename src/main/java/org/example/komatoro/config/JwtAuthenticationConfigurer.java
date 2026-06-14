@@ -83,9 +83,6 @@ public class JwtAuthenticationConfigurer
 
         var jwtLogoutFilter = new JwtLogoutFilter(this.refreshTokenStringDeserializer, this.jdbcTemplate);
 
-        System.out.println("---------------------");
-        System.out.println("Added configurer for jwt");
-
         var provider = new PreAuthenticatedAuthenticationProvider();
         provider.setPreAuthenticatedUserDetailsService(new JwtAuthenticationUserDetailsService(this.jdbcTemplate));
 

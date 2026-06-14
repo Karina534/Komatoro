@@ -1,8 +1,6 @@
 package org.example.komatoro.mail;
 
 import lombok.Getter;
-import org.example.komatoro.dto.response.user.UserDTOResponse;
-import org.example.komatoro.model.User;
 import org.springframework.context.ApplicationEvent;
 
 import java.util.Locale;

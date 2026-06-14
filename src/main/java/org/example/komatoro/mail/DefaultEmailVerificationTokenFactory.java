@@ -2,7 +2,6 @@ package org.example.komatoro.mail;
 
 import lombok.Getter;
 import lombok.Setter;
-import org.example.komatoro.dto.response.user.UserDTOResponse;
 import org.example.komatoro.security.jwt.JwtToken;
 
 import java.time.Duration;
