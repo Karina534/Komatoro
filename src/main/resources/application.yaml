@@ -27,6 +27,9 @@ spring:
           auth: false
           starttls:
             enable: false
+  servlet:
+    multipart:
+      max-file-size: 512KB
 
 server:
   port: 8080
@@ -42,6 +45,12 @@ jwt:
   access-token-key: ${JWT_ACCESS_KEY}
   refresh-token-key: ${JWT_REFRESH_KEY}
 
+s3:
+  endpoint: 'http://localhost:9000'
+  access-key: minioadmin
+  secret-key: minioadmin123
+  bucket-name: photos
+  region: us-east-1
 
 app:
   base-url: 'http://localhost:8080'

@@ -2,10 +2,12 @@ package org.example.komatoro.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.example.komatoro.dto.response.user.PhotoDTO;
 import org.example.komatoro.dto.response.user.UserDTOResponse;
 import org.example.komatoro.dto.response.user.UserWithSettingsDtoResponse;
 import org.example.komatoro.exeption.AccountWithEmailAlreadyExist;
 import org.example.komatoro.exeption.NotFoundException;
+import org.example.komatoro.exeption.UnsupportedFileType;
 import org.example.komatoro.mail.OnRegistrationCompleteEvent;
 import org.example.komatoro.mapper.UserMapper;
 import org.example.komatoro.dto.request.user.UserCreateDTORequest;
@@ -24,10 +26,13 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.InputStream;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Slf4j
@@ -41,6 +46,7 @@ public class UserService implements IUserService{
     private final PasswordEncoder passwordEncoder;
     private final ApplicationEventPublisher eventPublisher;
     private final IEmailVerificationTokenRepository emailVerificationTokenRepository;
+    private final IPhotoStorageService photoStorageService;
 
     @Value("${app.base-url}")
     private String appUrl;
@@ -113,5 +119,62 @@ public class UserService implements IUserService{
     public User getUserFromUserDetails(UserDetails userDetails){
         return repository.findByEmail(userDetails.getUsername())
                 .orElseThrow(() -> new NotFoundException(userDetails.getUsername(), User.class));
+    }
+
+    @Override
+    public boolean uploadPhoto(UserDetails userDetails, MultipartFile file) {
+        validateFile(file);
+        User user = repository.findByEmail(userDetails.getUsername())
+                .orElseThrow(() -> new NotFoundException(userDetails.getUsername(), User.class));
+
+        String name = photoStorageService.upload(file, user.getId());
+
+        try {
+            user.setAvatar(name);
+            repository.save(user);
+        } catch (Exception e){
+            log.error("Не удалось сохранить ссылку на аватар в базу", e);
+            photoStorageService.remove(name);
+            return false;
+        }
+
+        return true;
+    }
+
+    @Override
+    public PhotoDTO getPhoto(UserDetails userDetails) {
+        User user = repository.findByEmail(userDetails.getUsername())
+                .orElseThrow(() -> new NotFoundException(userDetails.getUsername(), User.class));
+
+        String objectName = user.getAvatar();
+        if (objectName != null) {
+            return new PhotoDTO(photoStorageService.getContentType(objectName), photoStorageService.get(objectName));
+        }
+        return new PhotoDTO(null, InputStream.nullInputStream());
+    }
+
+    @Override
+    public void removePhoto(UserDetails userDetails) {
+        User user = repository.findByEmail(userDetails.getUsername())
+                .orElseThrow(() -> new NotFoundException(userDetails.getUsername(), User.class));
+
+        String objectName = user.getAvatar();
+        if (objectName != null) {
+            photoStorageService.remove(objectName);
+        }
+    }
+
+
+    private void validateFile(MultipartFile file){
+        Set<String> allowedTypes = Set.of("image/jpeg", "image/png", "image/jpg");
+        String contentType = file.getContentType();
+        String fileName = file.getOriginalFilename();
+
+        boolean validType = contentType != null && allowedTypes.contains(contentType);
+        boolean validName = fileName != null && fileName.matches("(?i).+\\.(jpg|jpeg|png|webp)$");
+
+        if (!validType || !validName){
+            throw new UnsupportedFileType();
+        }
     }
 }

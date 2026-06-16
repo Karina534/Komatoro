@@ -44,6 +44,10 @@ public class User extends BaseEntity{
     @Column(name = "role", nullable = false)
     private Role role = Role.USER;
 
+    @Setter
+    @Column(name = "avatar")
+    private String avatar;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
