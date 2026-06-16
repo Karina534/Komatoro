@@ -7,6 +7,7 @@ import org.example.komatoro.dto.response.user.UserDTOResponse;
 import org.example.komatoro.dto.response.user.UserWithSettingsDtoResponse;
 import org.example.komatoro.exeption.AccountWithEmailAlreadyExist;
 import org.example.komatoro.exeption.NotFoundException;
+import org.example.komatoro.exeption.NotSavedException;
 import org.example.komatoro.exeption.UnsupportedFileType;
 import org.example.komatoro.mail.OnRegistrationCompleteEvent;
 import org.example.komatoro.mapper.UserMapper;
@@ -122,7 +123,7 @@ public class UserService implements IUserService{
     }
 
     @Override
-    public boolean uploadPhoto(UserDetails userDetails, MultipartFile file) {
+    public void uploadPhoto(UserDetails userDetails, MultipartFile file) {
         validateFile(file);
         User user = repository.findByEmail(userDetails.getUsername())
                 .orElseThrow(() -> new NotFoundException(userDetails.getUsername(), User.class));
@@ -135,10 +136,8 @@ public class UserService implements IUserService{
         } catch (Exception e){
             log.error("Не удалось сохранить ссылку на аватар в базу", e);
             photoStorageService.remove(name);
-            return false;
+            throw new NotSavedException("Не удалось сохранить ссылку на аватар в базу");
         }
-
-        return true;
     }
 
     @Override

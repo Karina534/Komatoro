@@ -29,12 +29,10 @@ import java.util.Locale;
 public class UserController {
     private final IUserService userService;
     private final IMailVerificationService mailVerificationService;
-    private final PhotoStorageService photoStorageService;
 
-    public UserController(IUserService userService, IMailVerificationService mailVerificationService, PhotoStorageService photoStorageService) {
+    public UserController(IUserService userService, IMailVerificationService mailVerificationService) {
         this.userService = userService;
         this.mailVerificationService = mailVerificationService;
-        this.photoStorageService = photoStorageService;
     }
 
     @PostMapping("/registration")
@@ -89,11 +87,8 @@ public class UserController {
             @AuthenticationPrincipal UserDetails userDetails,
             @RequestParam("file") MultipartFile file
     ) {
-        boolean saved = userService.uploadPhoto(userDetails, file);
-        if (saved) {
-            return ResponseEntity.ok("Avatar uploaded successfully");
-        }
-        return ResponseEntity.ok("Avatar wasn't uploaded");
+        userService.uploadPhoto(userDetails, file);
+        return ResponseEntity.ok("Avatar uploaded successfully");
     }
 
     @DeleteMapping("/avatar")

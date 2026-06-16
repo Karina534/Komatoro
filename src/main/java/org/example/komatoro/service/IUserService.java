@@ -17,7 +17,7 @@ public interface IUserService {
     UserDTOResponse getById(UserDetails userDetails);
     Long getUserIdFromUserDetails(UserDetails userDetails);
     User getUserFromUserDetails(UserDetails userDetails);
-    boolean uploadPhoto(UserDetails userDetails, MultipartFile file);
+    void uploadPhoto(UserDetails userDetails, MultipartFile file);
     PhotoDTO getPhoto(UserDetails userDetails);
     void removePhoto(UserDetails userDetails);
 }
