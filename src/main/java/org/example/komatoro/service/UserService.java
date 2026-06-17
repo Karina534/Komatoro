@@ -7,7 +7,7 @@ import org.example.komatoro.dto.response.user.UserDTOResponse;
 import org.example.komatoro.dto.response.user.UserWithSettingsDtoResponse;
 import org.example.komatoro.exeption.AccountWithEmailAlreadyExist;
 import org.example.komatoro.exeption.NotFoundException;
-import org.example.komatoro.exeption.NotSavedException;
+import org.example.komatoro.exeption.SavedException;
 import org.example.komatoro.exeption.UnsupportedFileType;
 import org.example.komatoro.mail.OnRegistrationCompleteEvent;
 import org.example.komatoro.mapper.UserMapper;
@@ -122,8 +122,9 @@ public class UserService implements IUserService{
                 .orElseThrow(() -> new NotFoundException(userDetails.getUsername(), User.class));
     }
 
+    // Изменить возвращаемый тип на String
     @Override
-    public void uploadPhoto(UserDetails userDetails, MultipartFile file) {
+    public String uploadPhoto(UserDetails userDetails, MultipartFile file) {
         validateFile(file);
         User user = repository.findByEmail(userDetails.getUsername())
                 .orElseThrow(() -> new NotFoundException(userDetails.getUsername(), User.class));
@@ -133,10 +134,11 @@ public class UserService implements IUserService{
         try {
             user.setAvatar(name);
             repository.save(user);
+            return name;
         } catch (Exception e){
             log.error("Не удалось сохранить ссылку на аватар в базу", e);
             photoStorageService.remove(name);
-            throw new NotSavedException("Не удалось сохранить ссылку на аватар в базу");
+            throw new SavedException("Не удалось сохранить ссылку на аватар в базу");
         }
     }
 

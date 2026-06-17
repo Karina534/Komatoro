@@ -2,7 +2,7 @@ package org.example.komatoro.service;
 
 import io.minio.*;
 import io.minio.errors.*;
-import org.example.komatoro.exeption.PhotoNotSavedException;
+import org.example.komatoro.exeption.SavedException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -34,7 +34,7 @@ public class PhotoStorageService implements IPhotoStorageService {
 
             return objectName;
         } catch (IOException | ServerException | InternalException | ErrorResponseException e) {
-            throw new PhotoNotSavedException();
+            throw new SavedException("MinIO не смог сохранить фото");
         } catch (Exception e) {
             throw new RuntimeException("Failed to upload file to MinIO", e);
         }
@@ -50,7 +50,7 @@ public class PhotoStorageService implements IPhotoStorageService {
                             .build());
 
         } catch (IOException | ServerException | InternalException | ErrorResponseException e) {
-            throw new PhotoNotSavedException();
+            throw new SavedException("MinIO не смог сохранить фото");
         } catch (Exception e) {
             throw new RuntimeException("Failed to get file from MinIO", e);
         }
@@ -67,7 +67,7 @@ public class PhotoStorageService implements IPhotoStorageService {
             );
 
         } catch (IOException | ServerException | InternalException | ErrorResponseException e) {
-            throw new PhotoNotSavedException();
+            throw new SavedException("MinIO не смог сохранить фото");
         } catch (Exception e) {
             throw new RuntimeException("Failed to remove file from MinIO", e);
         }
@@ -86,7 +86,7 @@ public class PhotoStorageService implements IPhotoStorageService {
             return stat.contentType();
 
         } catch (IOException | ServerException | InternalException | ErrorResponseException e) {
-            throw new PhotoNotSavedException();
+            throw new SavedException("MinIO не смог сохранить фото");
         } catch (Exception e) {
             throw new RuntimeException("Failed to remove file from MinIO", e);
         }

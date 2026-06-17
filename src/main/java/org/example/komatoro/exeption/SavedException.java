@@ -2,9 +2,9 @@ package org.example.komatoro.exeption;
 
 import org.springframework.http.HttpStatus;
 
-public class NotSavedException extends BusinessException{
+public class SavedException extends BusinessException{
 
-    public NotSavedException(String message){
+    public SavedException(String message){
         super(
                 "SAVE_FAILED",
                 message,

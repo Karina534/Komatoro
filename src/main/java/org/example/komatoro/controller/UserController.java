@@ -9,7 +9,6 @@ import org.example.komatoro.dto.response.user.UserDTOResponse;
 import org.example.komatoro.dto.response.user.UserWithSettingsDtoResponse;
 import org.example.komatoro.service.IMailVerificationService;
 import org.example.komatoro.service.IUserService;
-import org.example.komatoro.service.PhotoStorageService;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -87,8 +86,8 @@ public class UserController {
             @AuthenticationPrincipal UserDetails userDetails,
             @RequestParam("file") MultipartFile file
     ) {
-        userService.uploadPhoto(userDetails, file);
-        return ResponseEntity.ok("Avatar uploaded successfully");
+        String name = userService.uploadPhoto(userDetails, file);
+        return ResponseEntity.ok("Avatar uploaded successfully " + name);
     }
 
     @DeleteMapping("/avatar")
