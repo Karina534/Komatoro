@@ -3,6 +3,7 @@ package org.example.komatoro.service;
 import java.io.IOException;
 import java.io.InputStream;
 
+import lombok.extern.slf4j.Slf4j;
 import org.example.komatoro.exeption.S3Exception;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -21,6 +22,7 @@ import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 
+@Slf4j
 @Service
 public class PhotoStorageService implements IPhotoStorageService {
     private final S3Client s3Client;
@@ -46,8 +48,10 @@ public class PhotoStorageService implements IPhotoStorageService {
 
             return objectName;
         } catch (IOException | SdkException e) {
+            log.error("Failed to upload file to S3", e);
             throw new S3Exception("MinIO filed to upload file");
         } catch (Exception e) {
+            log.error("Failed to upload file to S3", e);
             throw new RuntimeException("Failed to upload file to S3", e);
         }
     }
@@ -62,10 +66,13 @@ public class PhotoStorageService implements IPhotoStorageService {
 
             return response;
         } catch (NoSuchKeyException e) {
+            log.warn("Failed to get file from S3, key name doesn't exist", e);
             return null;
         } catch (SdkException e) {
+            log.error("Failed to get file to S3", e);
             throw new S3Exception("MinIO filed to get file");
         } catch (Exception e) {
+            log.error("Failed to get file to S3", e);
             throw new RuntimeException("Failed to get file from S3", e);
         }
     }
@@ -78,8 +85,10 @@ public class PhotoStorageService implements IPhotoStorageService {
                     .key(objectName)
                     .build());
         } catch (SdkException e) {
+            log.error("Failed to remove file to S3", e);
             throw new S3Exception("MinIO filed to remove file");
         } catch (Exception e) {
+            log.error("Failed to remove file to S3", e);
             throw new RuntimeException("Failed to remove file from S3", e);
         }
     }
@@ -94,10 +103,13 @@ public class PhotoStorageService implements IPhotoStorageService {
 
             return response.contentType();
         } catch (NoSuchKeyException e) {
+            log.warn("Failed to get content type from S3 because object does not exist: bucket={}, key={}", bucketName, objectName);
             return null;
         } catch (SdkException e) {
+            log.error("Failed to get content type file to S3", e);
             throw new S3Exception("MinIO filed to upload file");
         } catch (Exception e) {
+            log.error("Failed to get content type file to S3", e);
             throw new RuntimeException("Failed to get file metadata from S3", e);
         }
     }

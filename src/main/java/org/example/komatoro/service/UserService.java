@@ -88,14 +88,13 @@ public class UserService implements IUserService{
         UserSettings userSettings = settingsService.updateUserSettings(userId, updateSettingsDTO);
         user.setSettings(userSettings);
 
-        log.debug("Made userDTO for updating settings in repository for user {}", userId);
         return userMapper.toResponse(user, userSettings);
     }
 
     @Override
     public UserDTOResponse getById(UserDetails userDetails) {
         Long userId = this.getUserIdFromUserDetails(userDetails);
-        log.debug("Try to get user by id {}", userId);
+
         return userMapper.toResponse(repository.findById(userId)
                 .orElseThrow(() -> new NotFoundException(userId, User.class)));
     }
@@ -132,6 +131,7 @@ public class UserService implements IUserService{
         try {
             user.setAvatar(name);
             repository.save(user);
+            log.info("Updated avatar for user {}: {}", user.getEmail(), name);
             return name;
         } catch (Exception e){
             log.error("Не удалось сохранить ссылку на аватар в базу", e);
@@ -149,6 +149,7 @@ public class UserService implements IUserService{
         if (objectName != null) {
             InputStream inputStream = photoStorageService.get(objectName);
             if (inputStream == null) {
+                log.warn("Не удалось получить аватар из хранилища для пользователя {} при существующем objectName: {}", user.getEmail(), objectName);
                 return null;
             }
 
@@ -167,6 +168,7 @@ public class UserService implements IUserService{
             photoStorageService.remove(objectName);
             user.setAvatar(null);
             repository.save(user);
+            log.info("Removed avatar for user {}", user.getEmail());
         }
     }
 

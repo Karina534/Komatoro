@@ -1,6 +1,7 @@
 package org.example.komatoro.service;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.example.komatoro.exeption.NotFoundException;
 import org.example.komatoro.exeption.TokenExpiredException;
 import org.example.komatoro.mail.sender.IMailSender;
@@ -21,6 +22,7 @@ import java.util.UUID;
 
 @Transactional
 @RequiredArgsConstructor
+@Slf4j
 @Service
 public class MailVerificationService implements IMailVerificationService{
     private final MessageSource messageSource;
@@ -40,6 +42,7 @@ public class MailVerificationService implements IMailVerificationService{
     public void confirmRegistration(String email, String token, String appUrl, Locale locale) {
         String emailContent = this.buildEmailContent(appUrl, locale, token);
         mailSender.sendConfirmationEmail(email, emailContent);
+        log.info("Sent registration confirmation email to {}", email);
     }
 
     private String buildEmailContent(String appUrl, Locale locale, String token) {
@@ -67,6 +70,7 @@ public class MailVerificationService implements IMailVerificationService{
         userRepository.save(user);
 
         emailVerificationTokenRepository.delete(jwtToken);
+        log.info("Verified email for user {}", user.getEmail());
     }
 
     @Override
@@ -83,5 +87,6 @@ public class MailVerificationService implements IMailVerificationService{
 
         String emailContent = this.buildEmailContent(appUrl, locale, token);
         mailSender.sendConfirmationEmail(userDetails.getUsername(), emailContent);
+        log.info("Resent verification email to {}", userDetails.getUsername());
     }
 }

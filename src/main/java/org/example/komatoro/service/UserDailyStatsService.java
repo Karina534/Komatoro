@@ -1,6 +1,7 @@
 package org.example.komatoro.service;
 
 import jakarta.validation.constraints.NotNull;
+import lombok.extern.slf4j.Slf4j;
 import org.example.komatoro.dto.response.userSettings.UserDailyStatsDTOResponse;
 import org.example.komatoro.exeption.NotFoundException;
 import org.example.komatoro.model.UserDailyStats;
@@ -13,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 
+@Slf4j
 @Transactional
 @Service
 public class UserDailyStatsService implements IUserDailyStatsService{
@@ -31,6 +33,7 @@ public class UserDailyStatsService implements IUserDailyStatsService{
         stats.setDate(LocalDate.now());
 
         UserDailyStats savedStats = repository.save(stats);
+        log.info("Created daily stats for userId {} and date {}", userId, stats.getDate());
         return this.convertToResponseDto(savedStats);
     }
 
@@ -61,10 +64,13 @@ public class UserDailyStatsService implements IUserDailyStatsService{
                     dailyStats.setFocusMinutes(dailyStats.getFocusMinutes() + addFocusMinutes);
                 }
 
+                log.debug("Updated daily stats for userId {} and date {} on attempt {}", userId, date, attempt);
                 return this.convertToResponseDto(repository.saveAndFlush(dailyStats));
             } catch (ObjectOptimisticLockingFailureException ex) {
                 lastOptimisticFailure = ex;
                 if (attempt == OPTIMISTIC_RETRY_ATTEMPTS) {
+                    log.warn("Optimistic locking failure on attempt {} for userId {} and date {}. No more retries left.",
+                            attempt, userId, date);
                     throw ex;
                 }
             }
