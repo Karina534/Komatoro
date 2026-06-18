@@ -5,7 +5,9 @@ import org.example.komatoro.dto.request.userSettings.UserSettingsDTORequest;
 import org.example.komatoro.dto.response.user.UserDTOResponse;
 import org.example.komatoro.dto.response.user.UserWithSettingsDtoResponse;
 import org.example.komatoro.exeption.AccountWithEmailAlreadyExist;
+import org.example.komatoro.exeption.BusinessException;
 import org.example.komatoro.exeption.NotFoundException;
+import org.example.komatoro.exeption.UnsupportedFileType;
 import org.example.komatoro.mail.OnRegistrationCompleteEvent;
 import org.example.komatoro.mapper.UserMapper;
 import org.example.komatoro.model.EmailVerificationToken;
@@ -16,6 +18,7 @@ import org.example.komatoro.repository.IEmailVerificationTokenRepository;
 import org.example.komatoro.repository.IUserRepository;
 import org.example.komatoro.security.CustomUserDetails;
 import org.example.komatoro.security.jwt.TokenUser;
+import org.example.komatoro.dto.response.user.PhotoDTO;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,7 +30,11 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.Locale;
@@ -48,6 +55,7 @@ class UserServiceTest {
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private ApplicationEventPublisher publisher;
     @Mock private IEmailVerificationTokenRepository verificationTokenRepository;
+    @Mock private IPhotoStorageService photoStorageService;
     @InjectMocks private UserService userService;
 
     private static User testUser;
@@ -264,5 +272,177 @@ class UserServiceTest {
                 .isInstanceOf(RuntimeException.class);
 
         verify(repository, never()).findByEmail(any());
+    }
+
+    @Test
+    @DisplayName("Успешное сохранение фото в MinIO")
+    void uploadPhoto_ValidFile_Success() {
+        // given
+        MultipartFile file = new MockMultipartFile(
+                "file",
+                "avatar.png",
+                "image/png",
+                "fake image content".getBytes()
+        );
+        String objectName = "users/1/avatar";
+
+        doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
+        doReturn(objectName).when(photoStorageService).upload(file, USER_ID);
+        doReturn(testUser).when(repository).save(testUser);
+
+        // when
+        String result = userService.uploadPhoto(customUserDetails, file);
+
+        // then
+        assertThat(result).isEqualTo(objectName);
+        verify(repository).findByEmail(USER_EMAIL);
+        verify(photoStorageService).upload(file, USER_ID);
+        verify(repository).save(testUser);
+    }
+
+    @Test
+    @DisplayName("Не успешное сохранение фото в MinIO, не удалось обновить пользователя")
+    void uploadPhoto_ValidFile_FailedToUpdateUser() {
+        // given
+        MultipartFile file = new MockMultipartFile(
+                "file",
+                "avatar.png",
+                "image/png",
+                "fake image content".getBytes()
+        );
+        String objectName = "users/1/avatar";
+
+        doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
+        doReturn(objectName).when(photoStorageService).upload(file, USER_ID);
+        doThrow(new RuntimeException("Failed to update user")).when(repository).save(testUser);
+
+        // when & then
+        assertThatThrownBy(() -> userService.uploadPhoto(customUserDetails, file))
+                .isInstanceOf(BusinessException.class);
+
+        verify(repository).findByEmail(USER_EMAIL);
+        verify(photoStorageService).upload(file, USER_ID);
+        verify(repository).save(testUser);
+        verify(photoStorageService).remove(objectName);
+    }
+
+    @Test
+    @DisplayName("Не успешное сохранение фото в MinIO, неверный формат")
+    void uploadPhoto_InvalidFile_ThrowUnsupportedFileType() {
+        // given
+        testUser.setAvatar(null);
+        MultipartFile file = new MockMultipartFile(
+                "file",
+                "avatar.txt",
+                "text/plain",
+                "not an image".getBytes()
+        );
+
+        // when & then
+        assertThatThrownBy(() -> userService.uploadPhoto(customUserDetails, file))
+                .isInstanceOf(UnsupportedFileType.class);
+
+        verify(repository, never()).findByEmail(any());
+        verify(photoStorageService, never()).upload(any(), any());
+        verify(repository, never()).save(any());
+        verify(photoStorageService, never()).remove(any());
+    }
+
+    @Test
+    @DisplayName("Успешное получение фотографии")
+    void getPhoto_ValidUserWithPhoto_ReturnPhotoDTO() {
+        // given
+        String objectName = "users/1/avatar";
+        PhotoDTO expectedResponse = new PhotoDTO("image/png", null);
+        testUser.setAvatar(objectName);
+        InputStream inputStream = new ByteArrayInputStream("fake image".getBytes());
+
+        doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
+        doReturn(inputStream).when(photoStorageService).get(objectName);
+        doReturn("image/png").when(photoStorageService).getContentType(objectName);
+
+        // when
+        PhotoDTO response = userService.getPhoto(customUserDetails);
+
+        // then
+        assertNotNull(response);
+        assertThat(response.contentType()).isEqualTo(expectedResponse.contentType());
+        assertThat(response.inputStream()).isSameAs(inputStream);
+
+        verify(repository).findByEmail(USER_EMAIL);
+        verify(photoStorageService).get(objectName);
+        verify(photoStorageService).getContentType(objectName);
+    }
+
+    @Test
+    @DisplayName("Получить фото не удалось, так как пользователь не имеет фото")
+    void getPhoto_UserWithoutPhoto_ReturnNull() {
+        // given
+        testUser.setAvatar(null);
+        doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
+
+        // when
+        PhotoDTO response = userService.getPhoto(customUserDetails);
+
+        // then
+        assertNull(response);
+        verify(repository).findByEmail(USER_EMAIL);
+        verify(photoStorageService, never()).get(any());
+        verify(photoStorageService, never()).getContentType(any());
+    }
+
+    @Test
+    @DisplayName("Получить фото не удалось, так как S3 вернул пустой InputStream")
+    void getPhoto_S3ReturnsNullInputStream_ReturnNull() {
+        // given
+        String objectName = "users/1/avatar";
+        testUser.setAvatar(objectName);
+
+        doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
+        doReturn(null).when(photoStorageService).get(objectName);
+
+        // when
+        PhotoDTO response = userService.getPhoto(customUserDetails);
+
+        // then
+        assertNull(response);
+        verify(repository).findByEmail(USER_EMAIL);
+        verify(photoStorageService).get(objectName);
+        verify(photoStorageService, never()).getContentType(any());
+    }
+
+    @Test
+    @DisplayName("Удаление фотографии, когда аватар существует")
+    void removePhoto_UserHasAvatar_RemoveFromStorage() {
+        // given
+        String objectName = "users/1/avatar";
+        testUser.setAvatar(objectName);
+
+        doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
+
+        // when
+        userService.removePhoto(customUserDetails);
+
+        // then
+        verify(repository).findByEmail(USER_EMAIL);
+        verify(photoStorageService).remove(objectName);
+        verify(repository).save(testUser);
+        assertThat(testUser.getAvatar()).isNull();
+    }
+
+    @Test
+    @DisplayName("Удаление фотографии, когда аватара нет")
+    void removePhoto_UserWithoutAvatar_DoNothing() {
+        // given
+        testUser.setAvatar(null);
+        doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
+
+        // when
+        userService.removePhoto(customUserDetails);
+
+        // then
+        verify(repository).findByEmail(USER_EMAIL);
+        verify(photoStorageService, never()).remove(any());
+        verify(repository, never()).save(any());
     }
 }

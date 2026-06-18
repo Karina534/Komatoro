@@ -82,7 +82,6 @@ public class UserService implements IUserService{
     @Override
     public UserWithSettingsDtoResponse updateSettings(UserDetails userDetails, UserSettingsDTORequest updateSettingsDTO) {
         Long userId = this.getUserIdFromUserDetails(userDetails);
-        log.debug("Try update user {} settings", userId);
         User user = repository.findById(userId)
                 .orElseThrow(() -> new NotFoundException(userId, User.class));
 
@@ -122,7 +121,6 @@ public class UserService implements IUserService{
                 .orElseThrow(() -> new NotFoundException(userDetails.getUsername(), User.class));
     }
 
-    // Изменить возвращаемый тип на String
     @Override
     public String uploadPhoto(UserDetails userDetails, MultipartFile file) {
         validateFile(file);
@@ -167,6 +165,8 @@ public class UserService implements IUserService{
         String objectName = user.getAvatar();
         if (objectName != null) {
             photoStorageService.remove(objectName);
+            user.setAvatar(null);
+            repository.save(user);
         }
     }
 
