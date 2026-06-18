@@ -74,6 +74,10 @@ public class UserController {
             @AuthenticationPrincipal UserDetails userDetails
     ) {
         PhotoDTO photo = userService.getPhoto(userDetails);
+        if (photo == null) {
+            return ResponseEntity.noContent().build();
+        }
+
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(photo.contentType() != null
                         ? photo.contentType()

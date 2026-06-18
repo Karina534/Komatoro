@@ -7,7 +7,7 @@ import org.example.komatoro.dto.response.user.UserDTOResponse;
 import org.example.komatoro.dto.response.user.UserWithSettingsDtoResponse;
 import org.example.komatoro.exeption.AccountWithEmailAlreadyExist;
 import org.example.komatoro.exeption.NotFoundException;
-import org.example.komatoro.exeption.SavedException;
+import org.example.komatoro.exeption.S3Exception;
 import org.example.komatoro.exeption.UnsupportedFileType;
 import org.example.komatoro.mail.OnRegistrationCompleteEvent;
 import org.example.komatoro.mapper.UserMapper;
@@ -138,7 +138,7 @@ public class UserService implements IUserService{
         } catch (Exception e){
             log.error("Не удалось сохранить ссылку на аватар в базу", e);
             photoStorageService.remove(name);
-            throw new SavedException("Не удалось сохранить ссылку на аватар в базу");
+            throw new S3Exception("Не удалось сохранить ссылку на аватар в базу");
         }
     }
 
@@ -149,9 +149,14 @@ public class UserService implements IUserService{
 
         String objectName = user.getAvatar();
         if (objectName != null) {
-            return new PhotoDTO(photoStorageService.getContentType(objectName), photoStorageService.get(objectName));
+            InputStream inputStream = photoStorageService.get(objectName);
+            if (inputStream == null) {
+                return null;
+            }
+
+            return new PhotoDTO(photoStorageService.getContentType(objectName), inputStream);
         }
-        return new PhotoDTO(null, InputStream.nullInputStream());
+        return null;
     }
 
     @Override
