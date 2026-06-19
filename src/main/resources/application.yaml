@@ -30,9 +30,17 @@ spring:
   servlet:
     multipart:
       max-file-size: 512KB
+  messages:
+    basename: i18n/messages
+    encoding: UTF-8
 
 server:
   port: 8080
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
 
 debug: true
 

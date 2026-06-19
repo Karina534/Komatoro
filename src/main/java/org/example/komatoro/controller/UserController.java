@@ -9,6 +9,7 @@ import org.example.komatoro.dto.response.user.UserDTOResponse;
 import org.example.komatoro.dto.response.user.UserWithSettingsDtoResponse;
 import org.example.komatoro.service.IMailVerificationService;
 import org.example.komatoro.service.IUserService;
+import org.springframework.context.MessageSource;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +19,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 
@@ -28,18 +30,21 @@ import java.util.Locale;
 public class UserController {
     private final IUserService userService;
     private final IMailVerificationService mailVerificationService;
+    private final MessageSource messageSource;
 
-    public UserController(IUserService userService, IMailVerificationService mailVerificationService) {
+    public UserController(IUserService userService, IMailVerificationService mailVerificationService, MessageSource messageSource) {
         this.userService = userService;
         this.mailVerificationService = mailVerificationService;
+        this.messageSource = messageSource;
     }
 
     @PostMapping("/registration")
     public ResponseEntity<?> registration(
-            @RequestBody @Valid UserCreateDTORequest createDTORequest
+            @RequestBody @Valid UserCreateDTORequest createDTORequest,
+            Locale locale
     ) {
 
-        UserDTOResponse response = userService.registration(createDTORequest, Locale.ENGLISH);
+        UserDTOResponse response = userService.registration(createDTORequest, locale);
 
         return ResponseEntity.ok(response);
     }
@@ -55,18 +60,24 @@ public class UserController {
 
     @GetMapping("/emailConfirm")
     public ResponseEntity<?> confirmEmail(
-            @RequestParam("token") String token
+            @RequestParam("token") String token,
+            Locale locale
     ) {
         mailVerificationService.verifyEmailToken(token);
-        return ResponseEntity.ok("Email confirmed successfully");
+        return ResponseEntity.ok()
+                .contentType(new MediaType("text", "plain", StandardCharsets.UTF_8))
+                .body(messageSource.getMessage("email.confirmed", null, locale));
     }
 
     @GetMapping("/emailToken")
     public ResponseEntity<?> resendEmailToken(
-            @AuthenticationPrincipal UserDetails userDetails
+            @AuthenticationPrincipal UserDetails userDetails,
+            Locale locale
     ) {
-        mailVerificationService.resendEmailToken(userDetails, Locale.ENGLISH);
-        return ResponseEntity.ok("Verification email resent successfully");
+        mailVerificationService.resendEmailToken(userDetails, locale);
+        return ResponseEntity.ok()
+                .contentType(new MediaType("text", "plain", StandardCharsets.UTF_8))
+                .body(messageSource.getMessage("email.resent", null, locale));
     }
 
     @GetMapping("/avatar")
@@ -88,18 +99,24 @@ public class UserController {
     @PostMapping("/avatar")
     public ResponseEntity<?> uploadAvatar(
             @AuthenticationPrincipal UserDetails userDetails,
-            @RequestParam("file") MultipartFile file
+            @RequestParam("file") MultipartFile file,
+            Locale locale
     ) {
         String name = userService.uploadPhoto(userDetails, file);
-        return ResponseEntity.ok("Avatar uploaded successfully " + name);
+        return ResponseEntity.ok()
+                .contentType(new MediaType("text", "plain", StandardCharsets.UTF_8))
+                .body(messageSource.getMessage("avatar.uploaded", new Object[]{name}, locale));
     }
 
     @DeleteMapping("/avatar")
     public ResponseEntity<?> deleteAvatar(
-            @AuthenticationPrincipal UserDetails userDetails
+            @AuthenticationPrincipal UserDetails userDetails,
+            Locale locale
     ) {
         userService.removePhoto(userDetails);
-        return ResponseEntity.ok("Avatar deleted successfully");
+        return ResponseEntity.ok()
+                .contentType(new MediaType("text", "plain", StandardCharsets.UTF_8))
+                .body(messageSource.getMessage("avatar.deleted", null, locale));
     }
 }
 
