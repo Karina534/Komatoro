@@ -1,25 +1,26 @@
 package org.example.komatoro.service;
 
 import org.example.komatoro.dto.request.user.UserCreateDTORequest;
+import org.example.komatoro.dto.request.user.ChangeEmail;
 import org.example.komatoro.dto.request.userSettings.UserSettingsDTORequest;
 import org.example.komatoro.dto.response.user.UserDTOResponse;
 import org.example.komatoro.dto.response.user.UserWithSettingsDtoResponse;
 import org.example.komatoro.exeption.AccountWithEmailAlreadyExist;
+import org.example.komatoro.exeption.EmailAlreadyInUseException;
 import org.example.komatoro.exeption.BusinessException;
 import org.example.komatoro.exeption.NotFoundException;
 import org.example.komatoro.exeption.UnsupportedFileType;
-import org.example.komatoro.mail.OnRegistrationCompleteEvent;
+import org.example.komatoro.exeption.WrongCredentials;
+import org.example.komatoro.mail.event.OnChangeEmailEvent;
+import org.example.komatoro.mail.event.OnRegistrationCompleteEvent;
 import org.example.komatoro.mapper.UserMapper;
-import org.example.komatoro.model.EmailVerificationToken;
-import org.example.komatoro.model.Role;
-import org.example.komatoro.model.User;
-import org.example.komatoro.model.UserSettings;
-import org.example.komatoro.repository.IEmailVerificationTokenRepository;
+import org.example.komatoro.model.*;
 import org.example.komatoro.repository.IUserRepository;
 import org.example.komatoro.security.CustomUserDetails;
 import org.example.komatoro.security.jwt.TokenUser;
 import org.example.komatoro.dto.response.user.PhotoDTO;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,15 +32,14 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
-import java.time.Instant;
 import java.util.Collections;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.UUID;
 
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
@@ -54,7 +54,7 @@ class UserServiceTest {
     @Mock private UserMapper userMapper;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private ApplicationEventPublisher publisher;
-    @Mock private IEmailVerificationTokenRepository verificationTokenRepository;
+    @Mock private IMailVerificationService mailVerificationService;
     @Mock private IPhotoStorageService photoStorageService;
     @InjectMocks private UserService userService;
 
@@ -67,6 +67,7 @@ class UserServiceTest {
     private final static String USER_USERNAME = "testuser";
     private final static String PASSWORD = "password123";
     private final static String ENCODED_PASSWORD = "encodedPassword123";
+    private final static String APP_URL = "http://localhost:8080";
 
     @BeforeAll
     static void setUp() {
@@ -89,6 +90,11 @@ class UserServiceTest {
                 Collections.singleton(new SimpleGrantedAuthority("ROLE_USER")), null);
     }
 
+    @BeforeEach
+    void setAppUrl() {
+        ReflectionTestUtils.setField(userService, "appUrl", APP_URL);
+    }
+
     @Test
     @DisplayName("Должен успешно зарегистрировать нового пользователя")
     void registration_NewUser_ReturnUserDTOResponse() {
@@ -102,17 +108,12 @@ class UserServiceTest {
                 testUser.getCreatedAt(), testUser.isVerified()
         );
 
-        EmailVerificationToken verificationToken = new EmailVerificationToken(
-                UUID.randomUUID().toString(),
-                Instant.now().plusSeconds(24 * 60 * 60),
-                testUser
-        );
-
         doReturn(Optional.empty()).when(repository).findByEmail(USER_EMAIL);
         doReturn(testUser).when(userMapper).dtoCreateToEntity(request);
         doReturn(ENCODED_PASSWORD).when(passwordEncoder).encode(PASSWORD);
         doReturn(testUser).when(repository).save(any(User.class));
-        doReturn(verificationToken).when(verificationTokenRepository).save(any(EmailVerificationToken.class));
+        doReturn("token-123").when(mailVerificationService)
+                .generateAndSaveVerificationToken(testUser, EmailTokenPurpose.MAIN);
         doNothing().when(publisher).publishEvent(any(OnRegistrationCompleteEvent.class));
         doReturn(expectedResponse).when(userMapper).toResponse(testUser);
 
@@ -126,7 +127,7 @@ class UserServiceTest {
         verify(repository).findByEmail(USER_EMAIL);
         verify(userMapper).dtoCreateToEntity(request);
         verify(passwordEncoder).encode(PASSWORD);
-        verify(verificationTokenRepository).save(any(EmailVerificationToken.class));
+        verify(mailVerificationService).generateAndSaveVerificationToken(testUser, EmailTokenPurpose.MAIN);
         verify(publisher).publishEvent(any(OnRegistrationCompleteEvent.class));
         verify(repository).save(argThat(user -> {
             assertThat(user.getDailyStats()).isNotNull();
@@ -153,6 +154,134 @@ class UserServiceTest {
         verify(passwordEncoder, never()).encode(any());
         verify(repository, never()).save(any(User.class));
         verify(publisher, never()).publishEvent(any(OnRegistrationCompleteEvent.class));
+    }
+
+    @Test
+    @DisplayName("Должен успешно начать смену email")
+    void changeEmail_ValidData_ReturnNewEmail() {
+        ChangeEmail request = new ChangeEmail("new@mail.ru", PASSWORD);
+        String token = "change-token-123";
+
+        try {
+            doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
+            doReturn(false).when(repository).existsByEmail(request.newEmail());
+            doReturn(false).when(repository).existsByOverrideEmail(request.newEmail());
+            doReturn(true).when(passwordEncoder).matches(PASSWORD, testUser.getPassword());
+            doReturn(testUser).when(repository).save(testUser);
+            doReturn(token).when(mailVerificationService).requestEmailChange(testUser);
+
+            String result = userService.changeEmail(customUserDetails, request, Locale.ENGLISH);
+
+            assertThat(result).isEqualTo(request.newEmail());
+            assertThat(testUser.getOverrideEmail()).isEqualTo(request.newEmail());
+
+            verify(repository).findByEmail(USER_EMAIL);
+            verify(repository).existsByEmail(request.newEmail());
+            verify(repository).existsByOverrideEmail(request.newEmail());
+            verify(passwordEncoder).matches(PASSWORD, testUser.getPassword());
+            verify(repository).save(testUser);
+            verify(mailVerificationService).requestEmailChange(testUser);
+
+            verify(publisher).publishEvent(argThat(event ->
+                    event instanceof OnChangeEmailEvent changeEvent
+                            && request.newEmail().equals(changeEvent.getEmail())
+                            && token.equals(changeEvent.getToken())
+                            && APP_URL.equals(changeEvent.getAppUrl())
+                            && Locale.ENGLISH.equals(changeEvent.getLocale())
+            ));
+        } finally {
+            testUser.setOverrideEmail(null);
+        }
+    }
+
+    @Test
+    @DisplayName("Должен разрешить повторить тот же pending override email")
+    void changeEmail_SamePendingOverrideEmail_ReturnNewEmail() {
+        testUser.setOverrideEmail("new@mail.ru");
+        ChangeEmail request = new ChangeEmail("new@mail.ru", PASSWORD);
+        String token = "change-token-124";
+
+        try {
+            doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
+            doReturn(false).when(repository).existsByEmail(request.newEmail());
+            doReturn(true).when(repository).existsByOverrideEmail(request.newEmail());
+            doReturn(true).when(passwordEncoder).matches(PASSWORD, testUser.getPassword());
+            doReturn(testUser).when(repository).save(testUser);
+            doReturn(token).when(mailVerificationService).requestEmailChange(testUser);
+
+            String result = userService.changeEmail(customUserDetails, request, Locale.ENGLISH);
+
+            assertThat(result).isEqualTo(request.newEmail());
+            verify(repository).findByEmail(USER_EMAIL);
+            verify(repository).existsByEmail(request.newEmail());
+            verify(repository).existsByOverrideEmail(request.newEmail());
+            verify(passwordEncoder).matches(PASSWORD, testUser.getPassword());
+            verify(repository).save(testUser);
+            verify(mailVerificationService).requestEmailChange(testUser);
+            verify(publisher).publishEvent(any(OnChangeEmailEvent.class));
+        } finally {
+            testUser.setOverrideEmail(null);
+        }
+    }
+
+    @Test
+    @DisplayName("Должен запретить смену email, если адрес уже занят")
+    void changeEmail_EmailAlreadyUsed_ThrowException() {
+        ChangeEmail request = new ChangeEmail("taken@mail.ru", PASSWORD);
+
+        doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
+        doReturn(true).when(repository).existsByEmail(request.newEmail());
+
+        assertThatThrownBy(() -> userService.changeEmail(customUserDetails, request, Locale.ENGLISH))
+                .isInstanceOf(EmailAlreadyInUseException.class);
+
+        verify(repository).findByEmail(USER_EMAIL);
+        verify(repository).existsByEmail(request.newEmail());
+        verify(passwordEncoder, never()).matches(anyString(), anyString());
+        verify(repository, never()).save(any(User.class));
+        verify(mailVerificationService, never()).requestEmailChange(any(User.class));
+        verify(publisher, never()).publishEvent(any());
+    }
+
+    @Test
+    @DisplayName("Должен запретить смену email, если адрес уже используется как overrideEmail")
+    void changeEmail_OverrideEmailAlreadyUsed_ThrowException() {
+        ChangeEmail request = new ChangeEmail("taken-override@mail.ru", PASSWORD);
+
+        doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
+        doReturn(false).when(repository).existsByEmail(request.newEmail());
+        doReturn(true).when(repository).existsByOverrideEmail(request.newEmail());
+
+        assertThatThrownBy(() -> userService.changeEmail(customUserDetails, request, Locale.ENGLISH))
+                .isInstanceOf(EmailAlreadyInUseException.class);
+
+        verify(repository).findByEmail(USER_EMAIL);
+        verify(repository).existsByEmail(request.newEmail());
+        verify(repository).existsByOverrideEmail(request.newEmail());
+        verify(passwordEncoder, never()).matches(anyString(), anyString());
+        verify(repository, never()).save(any(User.class));
+        verify(mailVerificationService, never()).requestEmailChange(any(User.class));
+        verify(publisher, never()).publishEvent(any());
+    }
+
+    @Test
+    @DisplayName("Должен запретить смену email при неверном пароле")
+    void changeEmail_WrongPassword_ThrowException() {
+        ChangeEmail request = new ChangeEmail("new@mail.ru", PASSWORD);
+
+        doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
+        doReturn(false).when(repository).existsByEmail(request.newEmail());
+        doReturn(false).when(passwordEncoder).matches(PASSWORD, testUser.getPassword());
+
+        assertThatThrownBy(() -> userService.changeEmail(customUserDetails, request, Locale.ENGLISH))
+                .isInstanceOf(WrongCredentials.class);
+
+        verify(repository).findByEmail(USER_EMAIL);
+        verify(repository).existsByEmail(request.newEmail());
+        verify(passwordEncoder).matches(PASSWORD, testUser.getPassword());
+        verify(repository, never()).save(any(User.class));
+        verify(mailVerificationService, never()).requestEmailChange(any(User.class));
+        verify(publisher, never()).publishEvent(any());
     }
 
     @Test

@@ -1,8 +1,10 @@
 package org.example.komatoro.model;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.Setter;
 
 import java.time.Instant;
 
@@ -18,8 +20,8 @@ public class EmailVerificationToken extends BaseEntity {
     @Column(name = "expiry_at", nullable = false)
     private Instant expiryAt;
 
-    @OneToOne(optional = false)
-    @JoinColumn(name = "user_id", nullable = false, unique = true)
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -27,6 +29,15 @@ public class EmailVerificationToken extends BaseEntity {
 
     @Column(name = "updated_at")
     private Instant updatedAt;
+
+    @Column(name = "status", nullable = false)
+    @Enumerated(EnumType.STRING)
+    private EmailTokenStatus status = EmailTokenStatus.PENDING;
+
+    @Setter(AccessLevel.NONE)
+    @Column(name = "purpose", nullable = false)
+    @Enumerated(EnumType.STRING)
+    private EmailTokenPurpose purpose;
 
     public EmailVerificationToken() {
 
@@ -50,9 +61,10 @@ public class EmailVerificationToken extends BaseEntity {
         updatedAt = Instant.now();
     }
 
-    public EmailVerificationToken(String token, Instant expiryAt, User user) {
+    public EmailVerificationToken(String token, Instant expiryAt, User user, EmailTokenPurpose purpose) {
         this.token = token;
         this.expiryAt = expiryAt;
         this.user = user;
+        this.purpose = purpose;
     }
 }

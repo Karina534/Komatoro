@@ -4,13 +4,19 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.komatoro.exeption.NotFoundException;
 import org.example.komatoro.exeption.TokenExpiredException;
+import org.example.komatoro.exeption.TokenUsedException;
+import org.example.komatoro.exeption.UserAlreadyVerified;
+import org.example.komatoro.mail.event.OnResendEmailTokenEvent;
 import org.example.komatoro.mail.sender.IMailSender;
+import org.example.komatoro.model.EmailTokenPurpose;
+import org.example.komatoro.model.EmailTokenStatus;
 import org.example.komatoro.model.EmailVerificationToken;
 import org.example.komatoro.model.User;
 import org.example.komatoro.repository.IEmailVerificationTokenRepository;
 import org.example.komatoro.repository.IUserRepository;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.MessageSource;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
@@ -18,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 
 @Transactional
@@ -25,68 +32,127 @@ import java.util.UUID;
 @Slf4j
 @Service
 public class MailVerificationService implements IMailVerificationService{
-    private final MessageSource messageSource;
     private final IEmailVerificationTokenRepository emailVerificationTokenRepository;
     private final IUserRepository userRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Value("${app.base-url}")
     private String appUrl;
 
-    @Value("${app.email-confirm-url}")
-    private String emailConfirmUrl;
-
-    @Qualifier("mailConfirmationSender")
-    private final IMailSender mailSender;
 
     @Override
-    public void confirmRegistration(String email, String token, String appUrl, Locale locale) {
-        String emailContent = this.buildEmailContent(appUrl, locale, token);
-        mailSender.sendConfirmationEmail(email, emailContent);
-        log.info("Sent registration confirmation email to {}", email);
-    }
+    public void confirmEmail(String token) {
+        EmailVerificationToken verificationToken = emailVerificationTokenRepository.findByToken(token)
+                .orElseThrow(() -> new NotFoundException("Email verification token not found", EmailVerificationToken.class));
 
-    private String buildEmailContent(String appUrl, Locale locale, String token) {
-        String confirmationUrl = appUrl + emailConfirmUrl + "?token=" + token;
-        String message = messageSource
-                .getMessage("message.regSucc",
-                        null,
-                        "You registered successfully. To confirm your registration, please click " +
-                                "the link below:",
-                        locale);
-        return message + "\r\n" + confirmationUrl;
-    }
-
-    @Override
-    public void verifyEmailToken(String token) {
-        EmailVerificationToken jwtToken = emailVerificationTokenRepository.findByToken(token)
-                .orElseThrow(() -> new NotFoundException(token, EmailVerificationToken.class));
-
-        if (jwtToken.getExpiryAt().isBefore(Instant.now())) {
+        if (verificationToken.getStatus().equals(EmailTokenStatus.EXPIRED)){
             throw new TokenExpiredException();
         }
 
-        User user = jwtToken.getUser();
-        user.setVerified(true);
-        userRepository.save(user);
+        if (verificationToken.getStatus().equals(EmailTokenStatus.VERIFIED)){
+            throw new TokenUsedException();
+        }
 
-        emailVerificationTokenRepository.delete(jwtToken);
-        log.info("Verified email for user {}", user.getEmail());
+        if (verificationToken.getExpiryAt().isBefore(Instant.now())) {
+            verificationToken.setStatus(EmailTokenStatus.EXPIRED);
+            emailVerificationTokenRepository.save(verificationToken);
+
+            throw new TokenExpiredException();
+        }
+
+        if (verificationToken.getPurpose().equals(EmailTokenPurpose.MAIN)){
+            verifyMainEmail(verificationToken);
+
+        } else if (verificationToken.getPurpose().equals(EmailTokenPurpose.CHANGE)){
+            verifyOverrideEmail(verificationToken);
+
+        } else {
+            throw new RuntimeException("Unsupported email verification token purpose");
+        }
     }
 
     @Override
-    public void resendEmailToken(UserDetails userDetails, Locale locale) {
+    public void resendEmailToken(UserDetails userDetails, String email, Locale locale) {
         User user = userRepository.findByEmail(userDetails.getUsername())
                 .orElseThrow(() -> new NotFoundException(userDetails.getUsername(), User.class));
-        EmailVerificationToken oldToken = emailVerificationTokenRepository.findByUser(user)
-                .orElseThrow(() -> new NotFoundException(userDetails.getUsername(), EmailVerificationToken.class));
 
-        String token = UUID.randomUUID().toString();
-        oldToken.setToken(token);
-        oldToken.setExpiryAt(Instant.now().plusSeconds(24 * 60 * 60));
-        emailVerificationTokenRepository.save(oldToken);
+        checkEmail(user, email);
+        deletePendingTokenIfExist(user);
 
-        String emailContent = this.buildEmailContent(appUrl, locale, token);
-        mailSender.sendConfirmationEmail(userDetails.getUsername(), emailContent);
+        String token;
+        if (email.equals(user.getEmail())){
+            token = generateAndSaveVerificationToken(user, EmailTokenPurpose.MAIN);
+        } else {
+            token = generateAndSaveVerificationToken(user, EmailTokenPurpose.CHANGE);
+        }
+
+        eventPublisher.publishEvent(new OnResendEmailTokenEvent(email, token, appUrl, locale));
         log.info("Resent verification email to {}", userDetails.getUsername());
+    }
+
+    @Override
+    public EmailVerificationToken generateVerificationToken(User user, EmailTokenPurpose purpose){
+        String token = UUID.randomUUID().toString();
+        EmailVerificationToken verificationToken = new EmailVerificationToken(
+                token,
+                Instant.now().plusSeconds(24 * 60 * 60), // токен действителен 24 часа
+                user,
+                purpose
+        );
+        return verificationToken;
+    }
+
+    @Override
+    public String generateAndSaveVerificationToken(User user, EmailTokenPurpose purpose){
+        EmailVerificationToken verificationToken = generateVerificationToken(user, purpose);
+        emailVerificationTokenRepository.save(verificationToken);
+        return verificationToken.getToken();
+    }
+
+    @Override
+    public String requestEmailChange(User user){
+        deletePendingTokenIfExist(user);
+        return generateAndSaveVerificationToken(user,EmailTokenPurpose.CHANGE);
+    }
+
+    private void verifyMainEmail(EmailVerificationToken verificationToken){
+        User user = verificationToken.getUser();
+        user.setVerified(true);
+        userRepository.save(user);
+        setVerifiedVerificationToken(verificationToken);
+
+        log.info("Confirmed email for user {}", user.getEmail());
+    }
+
+    private void verifyOverrideEmail(EmailVerificationToken verificationToken){
+        User user = verificationToken.getUser();
+        user.setEmail(user.getOverrideEmail());
+        user.setOverrideEmail(null);
+        user.setVerified(true);
+        userRepository.save(user);
+        setVerifiedVerificationToken(verificationToken);
+
+        log.info("Confirmed email for user {}", user.getEmail());
+    }
+
+    private void setVerifiedVerificationToken(EmailVerificationToken verifiedVerificationToken){
+        verifiedVerificationToken.setStatus(EmailTokenStatus.VERIFIED);
+        emailVerificationTokenRepository.save(verifiedVerificationToken);
+    }
+
+    private void deletePendingTokenIfExist(User user){
+        Optional<EmailVerificationToken> oldToken = emailVerificationTokenRepository.findByUserAndStatus(user, EmailTokenStatus.PENDING);
+        oldToken.ifPresent(emailVerificationTokenRepository::delete);
+    }
+
+    private void checkEmail(User user, String email){
+        if (!email.equals(user.getEmail()) && !email.equals(user.getOverrideEmail())) {
+            log.error("User send not main and not override email for resending verification token.");
+            throw new RuntimeException("Underfunded email for resend email verification token.");
+        }
+
+        if (email.equals(user.getEmail()) && user.isVerified()){
+            throw new UserAlreadyVerified();
+        }
     }
 }

@@ -3,6 +3,9 @@ spring:
     url: jdbc:tc:postgresql:16:///komatoro?TC_DEAMON=true
     username: komatoro
     password: komatoro
+  messages:
+    basename: i18n/messages
+    encoding: UTF-8
 
 jwt:
   access-token-key: '{"kty":"oct","k":"asfgMthWBltjKyJn791rD38LKqirGhI8dWYEh_hzrWI"}'
@@ -10,7 +13,7 @@ jwt:
 
 app:
   base-url: http://localhost:8080
-  email-confirm-url: '/api/v1/users/emailConfirm'
+  email-confirm-url: '/api/v1/users/email/confirm'
 
 s3:
   endpoint: 'http://localhost:9000'

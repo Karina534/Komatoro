@@ -55,6 +55,10 @@ public class User extends BaseEntity{
     @Column(name = "verified", nullable = false)
     private boolean verified = false;
 
+    @Setter
+    @Column(name = "override_email", unique = true)
+    private String overrideEmail;
+
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private List<UserDailyStats> dailyStats = new ArrayList<>();
 

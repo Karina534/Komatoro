@@ -1,7 +1,10 @@
 package org.example.komatoro.controller;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
 import lombok.extern.slf4j.Slf4j;
+import org.example.komatoro.dto.request.user.ChangeEmail;
 import org.example.komatoro.dto.request.user.UserCreateDTORequest;
 import org.example.komatoro.dto.request.userSettings.UserSettingsDTORequest;
 import org.example.komatoro.dto.response.user.PhotoDTO;
@@ -58,26 +61,39 @@ public class UserController {
         return ResponseEntity.ok(response);
     }
 
-    @GetMapping("/emailConfirm")
+    @GetMapping("/email/confirm")
     public ResponseEntity<?> confirmEmail(
             @RequestParam("token") String token,
             Locale locale
     ) {
-        mailVerificationService.verifyEmailToken(token);
+        mailVerificationService.confirmEmail(token);
         return ResponseEntity.ok()
                 .contentType(new MediaType("text", "plain", StandardCharsets.UTF_8))
                 .body(messageSource.getMessage("email.confirmed", null, locale));
     }
 
-    @GetMapping("/emailToken")
+    @PatchMapping("/email/resend")
     public ResponseEntity<?> resendEmailToken(
             @AuthenticationPrincipal UserDetails userDetails,
-            Locale locale
+            Locale locale,
+            @RequestBody @NotBlank @Email String email
     ) {
-        mailVerificationService.resendEmailToken(userDetails, locale);
+        mailVerificationService.resendEmailToken(userDetails, email, locale);
         return ResponseEntity.ok()
                 .contentType(new MediaType("text", "plain", StandardCharsets.UTF_8))
                 .body(messageSource.getMessage("email.resent", null, locale));
+    }
+
+    @PatchMapping("/email/change")
+    public ResponseEntity<?> changeEmail(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestBody @Valid ChangeEmail changeEmail,
+            Locale locale
+    ){
+        String email = userService.changeEmail(userDetails, changeEmail, locale);
+        return ResponseEntity.accepted().body(
+                messageSource.getMessage("message.emailToChange", new Object[]{email}, locale)
+        );
     }
 
     @GetMapping("/avatar")

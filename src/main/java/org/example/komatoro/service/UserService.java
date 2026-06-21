@@ -2,22 +2,17 @@ package org.example.komatoro.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.example.komatoro.dto.request.user.ChangeEmail;
 import org.example.komatoro.dto.response.user.PhotoDTO;
 import org.example.komatoro.dto.response.user.UserDTOResponse;
 import org.example.komatoro.dto.response.user.UserWithSettingsDtoResponse;
-import org.example.komatoro.exeption.AccountWithEmailAlreadyExist;
-import org.example.komatoro.exeption.NotFoundException;
-import org.example.komatoro.exeption.S3Exception;
-import org.example.komatoro.exeption.UnsupportedFileType;
-import org.example.komatoro.mail.OnRegistrationCompleteEvent;
+import org.example.komatoro.exeption.*;
+import org.example.komatoro.mail.event.OnChangeEmailEvent;
+import org.example.komatoro.mail.event.OnRegistrationCompleteEvent;
 import org.example.komatoro.mapper.UserMapper;
 import org.example.komatoro.dto.request.user.UserCreateDTORequest;
 import org.example.komatoro.dto.request.userSettings.UserSettingsDTORequest;
-import org.example.komatoro.model.EmailVerificationToken;
-import org.example.komatoro.model.User;
-import org.example.komatoro.model.UserDailyStats;
-import org.example.komatoro.model.UserSettings;
-import org.example.komatoro.repository.IEmailVerificationTokenRepository;
+import org.example.komatoro.model.*;
 import org.example.komatoro.repository.IUserRepository;
 import org.example.komatoro.security.CustomUserDetails;
 import org.example.komatoro.security.jwt.TokenUser;
@@ -30,11 +25,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.InputStream;
-import java.time.Instant;
+import java.nio.file.AccessDeniedException;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -46,8 +40,8 @@ public class UserService implements IUserService{
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
     private final ApplicationEventPublisher eventPublisher;
-    private final IEmailVerificationTokenRepository emailVerificationTokenRepository;
     private final IPhotoStorageService photoStorageService;
+    private final IMailVerificationService mailVerificationService;
 
     @Value("${app.base-url}")
     private String appUrl;
@@ -66,14 +60,7 @@ public class UserService implements IUserService{
         createdUser.setPassword(passwordEncoder.encode(createdUser.getPassword()));
         User savedUser = repository.save(createdUser);
 
-        String token = UUID.randomUUID().toString();
-        EmailVerificationToken verificationToken = new EmailVerificationToken(
-                token,
-                Instant.now().plusSeconds(24 * 60 * 60), // токен действителен 24 часа
-                savedUser
-        );
-        emailVerificationTokenRepository.save(verificationToken);
-
+        String token = mailVerificationService.generateAndSaveVerificationToken(savedUser,EmailTokenPurpose.MAIN);
         eventPublisher.publishEvent(new OnRegistrationCompleteEvent(savedUser.getEmail(), token, appUrl, locale));
 
         return userMapper.toResponse(savedUser);
@@ -170,6 +157,31 @@ public class UserService implements IUserService{
             repository.save(user);
             log.info("Removed avatar for user {}", user.getEmail());
         }
+    }
+
+    @Override
+    public String changeEmail(UserDetails userDetails, ChangeEmail changeEmail, Locale locale) {
+        User user = repository.findByEmail(userDetails.getUsername())
+                .orElseThrow(() -> new NotFoundException(userDetails.getUsername(), User.class));
+        String newEmail = changeEmail.newEmail();
+
+        if (newEmail.equals(user.getEmail())
+                || repository.existsByEmail(newEmail)
+                || (repository.existsByOverrideEmail(newEmail) && !newEmail.equals(user.getOverrideEmail()))) {
+            throw new EmailAlreadyInUseException(newEmail);
+        }
+
+        if (!passwordEncoder.matches(changeEmail.password(), user.getPassword())){
+            throw new WrongCredentials("password");
+        }
+
+        user.setOverrideEmail(newEmail);
+        repository.save(user);
+
+        String token = mailVerificationService.requestEmailChange(user);
+        eventPublisher.publishEvent(new OnChangeEmailEvent(newEmail, token, appUrl, locale));
+
+        return newEmail;
     }
 
 

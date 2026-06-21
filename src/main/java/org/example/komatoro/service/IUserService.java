@@ -1,5 +1,6 @@
 package org.example.komatoro.service;
 
+import org.example.komatoro.dto.request.user.ChangeEmail;
 import org.example.komatoro.dto.request.user.UserCreateDTORequest;
 import org.example.komatoro.dto.request.userSettings.UserSettingsDTORequest;
 import org.example.komatoro.dto.response.user.PhotoDTO;
@@ -20,4 +21,5 @@ public interface IUserService {
     String uploadPhoto(UserDetails userDetails, MultipartFile file);
     PhotoDTO getPhoto(UserDetails userDetails);
     void removePhoto(UserDetails userDetails);
+    String changeEmail(UserDetails userDetails, ChangeEmail changeEmail, Locale locale);
 }

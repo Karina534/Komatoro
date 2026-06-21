@@ -62,4 +62,4 @@ s3:
 
 app:
   base-url: 'http://localhost:8080'
-  email-confirm-url: '/api/v1/users/emailConfirm'
+  email-confirm-url: '/api/v1/users/email/confirm'

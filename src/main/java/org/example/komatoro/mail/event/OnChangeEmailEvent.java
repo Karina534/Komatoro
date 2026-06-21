@@ -1,4 +1,4 @@
-package org.example.komatoro.mail;
+package org.example.komatoro.mail.event;
 
 import lombok.Getter;
 import org.springframework.context.ApplicationEvent;
@@ -6,13 +6,14 @@ import org.springframework.context.ApplicationEvent;
 import java.util.Locale;
 
 @Getter
-public class OnRegistrationCompleteEvent extends ApplicationEvent {
+public class OnChangeEmailEvent extends ApplicationEvent {
     private final String email;
     private final String token;
     private final String appUrl;
     private final Locale locale;
+    private final String subject = "Email change";
 
-    public OnRegistrationCompleteEvent(String email, String token, String appUrl, Locale locale) {
+    public OnChangeEmailEvent(String email, String token, String appUrl, Locale locale) {
         super(email);
         this.email = email;
         this.token = token;

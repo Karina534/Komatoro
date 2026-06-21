@@ -7,19 +7,18 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 @Service
-public class MailConfirmationSender implements IMailSender {
+public class MailSender implements IMailSender {
     @Value("${spring.mail.from}")
     private String fromEmail;
     private final JavaMailSender javaMailSender;
 
-    public MailConfirmationSender(JavaMailSender javaMailSender) {
+    public MailSender(JavaMailSender javaMailSender) {
         this.javaMailSender = javaMailSender;
     }
 
     @Async
     @Override
-    public void sendConfirmationEmail(String recipientAddress, String content) {
-        String subject = "Registration Confirmation";
+    public void sendConfirmationEmail(String recipientAddress, String content, String subject) {
 
         SimpleMailMessage email = new SimpleMailMessage();
         email.setFrom(fromEmail);

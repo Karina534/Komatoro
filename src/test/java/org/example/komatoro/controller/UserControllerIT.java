@@ -1,11 +1,12 @@
 package org.example.komatoro.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.example.komatoro.dto.request.user.ChangeEmail;
 import org.example.komatoro.dto.request.user.UserCreateDTORequest;
 import org.example.komatoro.dto.request.userSettings.UserSettingsDTORequest;
-import org.example.komatoro.dto.response.user.PhotoDTO;
 import org.example.komatoro.mail.sender.IMailSender;
 import org.example.komatoro.model.Role;
+import org.example.komatoro.repository.IEmailVerificationTokenRepository;
 import org.example.komatoro.repository.IUserRepository;
 import org.example.komatoro.utils.JwtTestUtil;
 import org.junit.jupiter.api.Test;
@@ -14,21 +15,21 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.example.komatoro.service.IPhotoStorageService;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import software.amazon.awssdk.services.s3.S3Client;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.Locale;
 
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -56,6 +57,12 @@ class UserControllerIT {
 
     @Autowired
     IUserRepository userRepository;
+
+    @Autowired
+    IEmailVerificationTokenRepository emailVerificationTokenRepository;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
 
     @MockitoBean IMailSender mailSender;
     @MockitoBean IPhotoStorageService photoStorageService;
@@ -303,24 +310,34 @@ class UserControllerIT {
     @Test
     @Sql({"/sql/users.sql", "/sql/email_verification_token.sql"})
     void confirmEmail_Success() throws Exception {
+        try {
+            var requestBuilder = MockMvcRequestBuilders.get("/api/v1/users/email/confirm?token=token123");
 
-        var requestBuilder = MockMvcRequestBuilders.get("/api/v1/users/emailConfirm?token=token123");
+            mockMvc.perform(requestBuilder.header("Accept-Language", "en"))
+                    .andDo(print())
+                    .andExpectAll(
+                            status().isOk(),
+                            content().string("Email confirmed successfully")
+                    );
 
-        mockMvc.perform(requestBuilder)
-                .andDo(print())
-                .andExpectAll(
-                        status().isOk(),
-                        content().string("Email confirmed successfully")
-                );
+            TestTransaction.flagForCommit();
+            TestTransaction.end();
+
+            assertThat(userRepository.findById(1L).orElseThrow().isVerified()).isTrue();
+            assertThat(emailVerificationTokenRepository.findByToken("token123").orElseThrow().getStatus().name())
+                    .isEqualTo("VERIFIED");
+        } finally {
+            cleanupEmailState();
+        }
     }
 
     @Test
     @Sql({"/sql/users.sql", "/sql/email_verification_token_expired.sql"})
     void confirmEmail_TokenExpired() throws Exception {
 
-        var requestBuilder = MockMvcRequestBuilders.get("/api/v1/users/emailConfirm?token=token123");
+        var requestBuilder = MockMvcRequestBuilders.get("/api/v1/users/email/confirm?token=token123");
 
-        mockMvc.perform(requestBuilder)
+        mockMvc.perform(requestBuilder.header("Accept-Language", "en"))
                 .andDo(print())
                 .andExpectAll(
                         status().isBadRequest(),
@@ -332,20 +349,68 @@ class UserControllerIT {
     @Test
     @Sql({"/sql/users.sql", "/sql/email_verification_token.sql"})
     void resendEmailToken_Success() throws Exception {
-        var requestBuilder = MockMvcRequestBuilders.get("/api/v1/users/emailToken")
-                .header("Authorization", "Bearer " + jwtTestUtil.generateAccessTokenString("kolin@mail.ru"));
+        try {
+            var requestBuilder = MockMvcRequestBuilders.patch("/api/v1/users/email/resend")
+                    .header("Authorization", "Bearer " + jwtTestUtil.generateAccessTokenString("kolin@mail.ru"))
+                    .header("Accept-Language", "en")
+                    .contentType(MediaType.TEXT_PLAIN)
+                    .content("kolin@mail.ru");
 
-        mockMvc.perform(requestBuilder)
-                .andDo(print())
-                .andExpectAll(
-                        status().isOk(),
-                        content().string("Verification email resent successfully")
-                );
+            mockMvc.perform(requestBuilder)
+                    .andDo(print())
+                    .andExpectAll(
+                            status().isOk(),
+                            content().string("Email token resent successfully")
+                    );
 
-        verify(mailSender).sendConfirmationEmail(
-                eq("kolin@mail.ru"),
-                contains("/api/v1/users/emailConfirm?token=")
-        );
+            TestTransaction.flagForCommit();
+            TestTransaction.end();
+
+            verify(mailSender).sendConfirmationEmail(
+                    eq("kolin@mail.ru"),
+                    contains("/api/v1/users/email/confirm?token="),
+                    eq("Email verification")
+            );
+        } finally {
+            cleanupEmailState();
+        }
+    }
+
+    @Test
+    @Sql({"/sql/users.sql"})
+    void changeEmail_Success() throws Exception {
+        ChangeEmail request = new ChangeEmail("new@mail.ru", "kshdbw734b342bt");
+        try {
+            userRepository.findById(1L).ifPresent(user -> {
+                user.setPassword(passwordEncoder.encode("kshdbw734b342bt"));
+                userRepository.save(user);
+            });
+
+            var requestBuilder = MockMvcRequestBuilders.patch("/api/v1/users/email/change")
+                    .header("Authorization", "Bearer " + jwtTestUtil.generateAccessTokenString("kolin@mail.ru"))
+                    .header("Accept-Language", "en")
+                    .contentType(MediaType.APPLICATION_JSON_VALUE)
+                    .content(objectMapper.writeValueAsString(request));
+
+            mockMvc.perform(requestBuilder)
+                    .andDo(print())
+                    .andExpectAll(
+                            status().isAccepted(),
+                            content().string("Your email is ready for changing to: new@mail.ru. To confirm it, check your email")
+                    );
+
+            TestTransaction.flagForCommit();
+            TestTransaction.end();
+
+            verify(mailSender).sendConfirmationEmail(
+                    eq("new@mail.ru"),
+                    contains("/api/v1/users/email/confirm?token="),
+                    eq("Email change")
+            );
+            assertThat(userRepository.findById(1L).orElseThrow().getOverrideEmail()).isEqualTo("new@mail.ru");
+        } finally {
+            cleanupEmailState();
+        }
     }
 
     @Test
@@ -358,7 +423,8 @@ class UserControllerIT {
         doReturn("image/png").when(photoStorageService).getContentType("users/1/avatar");
 
         var requestBuilder = MockMvcRequestBuilders.get("/api/v1/users/avatar")
-                .header("Authorization", "Bearer " + jwtTestUtil.generateAccessTokenString("kolin@mail.ru"));
+                .header("Authorization", "Bearer " + jwtTestUtil.generateAccessTokenString("kolin@mail.ru"))
+                .header("Accept-Language", "en");
 
         mockMvc.perform(requestBuilder)
                 .andDo(print())
@@ -373,7 +439,8 @@ class UserControllerIT {
     @Sql({"/sql/users.sql"})
     void getAvatar_UserWithoutAvatar_ReturnNoContent() throws Exception {
         var requestBuilder = MockMvcRequestBuilders.get("/api/v1/users/avatar")
-                .header("Authorization", "Bearer " + jwtTestUtil.generateAccessTokenString("kolin@mail.ru"));
+                .header("Authorization", "Bearer " + jwtTestUtil.generateAccessTokenString("kolin@mail.ru"))
+                .header("Accept-Language", "en");
 
         mockMvc.perform(requestBuilder)
                 .andDo(print())
@@ -397,13 +464,14 @@ class UserControllerIT {
 
         var requestBuilder = MockMvcRequestBuilders.multipart("/api/v1/users/avatar")
                 .file(file)
-                .header("Authorization", "Bearer " + jwtTestUtil.generateAccessTokenString("kolin@mail.ru"));
+                .header("Authorization", "Bearer " + jwtTestUtil.generateAccessTokenString("kolin@mail.ru"))
+                .header("Accept-Language", "en");
 
         mockMvc.perform(requestBuilder)
                 .andDo(print())
                 .andExpectAll(
                         status().isOk(),
-                        content().string("Avatar uploaded successfully users/1/avatar")
+                        content().string("Avatar uploaded successfully: users/1/avatar")
                 );
 
         verify(photoStorageService).upload(any(), eq(1L));
@@ -422,7 +490,8 @@ class UserControllerIT {
 
         var requestBuilder = MockMvcRequestBuilders.multipart("/api/v1/users/avatar")
                 .file(file)
-                .header("Authorization", "Bearer " + jwtTestUtil.generateAccessTokenString("kolin@mail.ru"));
+                .header("Authorization", "Bearer " + jwtTestUtil.generateAccessTokenString("kolin@mail.ru"))
+                .header("Accept-Language", "en");
 
         mockMvc.perform(requestBuilder)
                 .andDo(print())
@@ -439,7 +508,8 @@ class UserControllerIT {
     @Sql({"/sql/users.sql", "/sql/user_avatar.sql"})
     void deleteAvatar_Success() throws Exception {
         var requestBuilder = MockMvcRequestBuilders.delete("/api/v1/users/avatar")
-                .header("Authorization", "Bearer " + jwtTestUtil.generateAccessTokenString("kolin@mail.ru"));
+                .header("Authorization", "Bearer " + jwtTestUtil.generateAccessTokenString("kolin@mail.ru"))
+                .header("Accept-Language", "en");
 
         mockMvc.perform(requestBuilder)
                 .andDo(print())
@@ -456,7 +526,8 @@ class UserControllerIT {
     @Sql({"/sql/users.sql"})
     void deleteAvatar_UserWithoutAvatar_ReturnOk() throws Exception {
         var requestBuilder = MockMvcRequestBuilders.delete("/api/v1/users/avatar")
-                .header("Authorization", "Bearer " + jwtTestUtil.generateAccessTokenString("kolin@mail.ru"));
+                .header("Authorization", "Bearer " + jwtTestUtil.generateAccessTokenString("kolin@mail.ru"))
+                .header("Accept-Language", "en");
 
         mockMvc.perform(requestBuilder)
                 .andDo(print())
@@ -467,5 +538,10 @@ class UserControllerIT {
 
         verify(photoStorageService, never()).remove(any());
         assertThat(userRepository.findById(1L).orElseThrow().getAvatar()).isNull();
+    }
+
+    private void cleanupEmailState() {
+        emailVerificationTokenRepository.deleteAll();
+        userRepository.deleteById(1L);
     }
 }
