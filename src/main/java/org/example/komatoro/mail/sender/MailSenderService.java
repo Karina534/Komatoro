@@ -7,12 +7,12 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 @Service
-public class MailSender implements IMailSender {
+public class MailSenderService implements IMailSender {
     @Value("${spring.mail.from}")
     private String fromEmail;
     private final JavaMailSender javaMailSender;
 
-    public MailSender(JavaMailSender javaMailSender) {
+    public MailSenderService(JavaMailSender javaMailSender) {
         this.javaMailSender = javaMailSender;
     }
 

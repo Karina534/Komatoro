@@ -25,7 +25,7 @@ public class NotFoundException extends BusinessException{
         super(
                 "NOT_FOUND_BY_DETAIL",
                 "not.found.by.detail",
-                new Object[]{detail, clazz.getSimpleName()},
+                new Object[]{clazz.getSimpleName(), detail},
                 Map.of("detail", detail,
                         "class", clazz),
                 HttpStatus.NOT_FOUND
