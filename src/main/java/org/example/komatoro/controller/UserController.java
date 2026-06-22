@@ -76,7 +76,7 @@ public class UserController {
     public ResponseEntity<?> resendEmailToken(
             @AuthenticationPrincipal UserDetails userDetails,
             Locale locale,
-            @RequestBody @NotBlank @Email String email
+            @RequestBody @NotBlank(message = "{validation.not_blank}") @Email(message = "{validation.email}") String email
     ) {
         mailVerificationService.resendEmailToken(userDetails, email, locale);
         return ResponseEntity.ok()
@@ -92,7 +92,7 @@ public class UserController {
     ){
         String email = userService.changeEmail(userDetails, changeEmail, locale);
         return ResponseEntity.accepted().body(
-                messageSource.getMessage("message.emailToChange", new Object[]{email}, locale)
+                messageSource.getMessage("email.change.instructions", new Object[]{email}, locale)
         );
     }
 

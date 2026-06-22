@@ -7,7 +7,7 @@ public class TokenUsedException extends BusinessException{
     public TokenUsedException() {
         super(
                 "TOKEN_USED",
-                "The token has already been used, your email is verified.",
+                "token.used",
                 HttpStatus.BAD_REQUEST
         );
     }

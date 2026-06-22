@@ -6,6 +6,7 @@ import java.io.InputStream;
 import lombok.extern.slf4j.Slf4j;
 import org.example.komatoro.exeption.S3Exception;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -49,7 +50,7 @@ public class PhotoStorageService implements IPhotoStorageService {
             return objectName;
         } catch (IOException | SdkException e) {
             log.error("Failed to upload file to S3", e);
-            throw new S3Exception("MinIO filed to upload file");
+            throw new S3Exception("file.s3.save.failed");
         } catch (Exception e) {
             log.error("Failed to upload file to S3", e);
             throw new RuntimeException("Failed to upload file to S3", e);
@@ -70,7 +71,7 @@ public class PhotoStorageService implements IPhotoStorageService {
             return null;
         } catch (SdkException e) {
             log.error("Failed to get file to S3", e);
-            throw new S3Exception("MinIO filed to get file");
+            throw new S3Exception("file.s3.get.failed");
         } catch (Exception e) {
             log.error("Failed to get file to S3", e);
             throw new RuntimeException("Failed to get file from S3", e);
@@ -86,7 +87,7 @@ public class PhotoStorageService implements IPhotoStorageService {
                     .build());
         } catch (SdkException e) {
             log.error("Failed to remove file to S3", e);
-            throw new S3Exception("MinIO filed to remove file");
+            throw new S3Exception("file.s3.remove.failed");
         } catch (Exception e) {
             log.error("Failed to remove file to S3", e);
             throw new RuntimeException("Failed to remove file from S3", e);
@@ -107,7 +108,7 @@ public class PhotoStorageService implements IPhotoStorageService {
             return null;
         } catch (SdkException e) {
             log.error("Failed to get content type file to S3", e);
-            throw new S3Exception("MinIO filed to upload file");
+            throw new S3Exception("file.s3.get.failed");
         } catch (Exception e) {
             log.error("Failed to get content type file to S3", e);
             throw new RuntimeException("Failed to get file metadata from S3", e);

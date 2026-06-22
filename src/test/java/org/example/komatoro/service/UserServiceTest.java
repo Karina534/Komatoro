@@ -5,7 +5,6 @@ import org.example.komatoro.dto.request.user.ChangeEmail;
 import org.example.komatoro.dto.request.userSettings.UserSettingsDTORequest;
 import org.example.komatoro.dto.response.user.UserDTOResponse;
 import org.example.komatoro.dto.response.user.UserWithSettingsDtoResponse;
-import org.example.komatoro.exeption.AccountWithEmailAlreadyExist;
 import org.example.komatoro.exeption.EmailAlreadyInUseException;
 import org.example.komatoro.exeption.BusinessException;
 import org.example.komatoro.exeption.NotFoundException;
@@ -147,7 +146,7 @@ class UserServiceTest {
         doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
 
         assertThatThrownBy(() -> userService.registration(request, Locale.ENGLISH))
-                .isInstanceOf(AccountWithEmailAlreadyExist.class);
+                .isInstanceOf(EmailAlreadyInUseException.class);
 
         verify(repository).findByEmail(USER_EMAIL);
         verify(userMapper, never()).dtoCreateToEntity(any());

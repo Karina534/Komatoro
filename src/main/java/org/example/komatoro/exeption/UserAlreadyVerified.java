@@ -7,7 +7,7 @@ public class UserAlreadyVerified extends BusinessException{
     public UserAlreadyVerified(){
         super(
                 "USER_VERIFIED",
-                "User already verified",
+                "user.already.verified",
                 HttpStatus.BAD_REQUEST
         );
     }

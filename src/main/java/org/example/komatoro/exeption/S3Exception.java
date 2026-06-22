@@ -4,10 +4,10 @@ import org.springframework.http.HttpStatus;
 
 public class S3Exception extends BusinessException{
 
-    public S3Exception(String message){
+    public S3Exception(String messageKey){
         super(
                 "SAVE_FAILED",
-                message,
+                messageKey,
                 HttpStatus.INTERNAL_SERVER_ERROR
         );
     }

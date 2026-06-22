@@ -7,7 +7,7 @@ public class UnsupportedFileType extends BusinessException{
     public UnsupportedFileType(){
         super(
                 "UNSUPPORTED_FILE_TYPE",
-                "Ваш формат файлов не поддерживается",
+                "file.unsupported.type",
                 HttpStatus.BAD_REQUEST
         );
     }

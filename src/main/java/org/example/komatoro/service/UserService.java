@@ -18,6 +18,7 @@ import org.example.komatoro.security.CustomUserDetails;
 import org.example.komatoro.security.jwt.TokenUser;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.MessageSource;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -42,6 +43,7 @@ public class UserService implements IUserService{
     private final ApplicationEventPublisher eventPublisher;
     private final IPhotoStorageService photoStorageService;
     private final IMailVerificationService mailVerificationService;
+    private final MessageSource messageSource;
 
     @Value("${app.base-url}")
     private String appUrl;
@@ -51,7 +53,7 @@ public class UserService implements IUserService{
 
         Optional<User> user = repository.findByEmail(userCreateDTO.email());
         if (user.isPresent()){
-            throw new AccountWithEmailAlreadyExist();
+            throw new EmailAlreadyInUseException(userCreateDTO.email());
         }
 
         User createdUser = userMapper.dtoCreateToEntity(userCreateDTO);
@@ -123,7 +125,7 @@ public class UserService implements IUserService{
         } catch (Exception e){
             log.error("Не удалось сохранить ссылку на аватар в базу", e);
             photoStorageService.remove(name);
-            throw new S3Exception("Не удалось сохранить ссылку на аватар в базу");
+            throw new S3Exception("file.s3.save.failed");
         }
     }
 

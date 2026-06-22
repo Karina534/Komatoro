@@ -10,9 +10,9 @@ import java.time.Instant;
  * @param resumeAt
  */
 public record ResumeTomatoSessionDTORequest(
-        @NotNull
+        @NotNull(message = "{validation.not_null}")
         Long sessionId,
-        @NotNull(message = "Resume time is required")
+        @NotNull(message = "{validation.not_null}")
         Instant resumeAt
 ) {
 }

@@ -30,7 +30,7 @@ public class MailNotificationService implements IMailNotificationService{
     private String buildEmailContent(String appUrl, Locale locale, String token) {
         String confirmationUrl = appUrl + emailConfirmUrl + "?token=" + token;
         String message = messageSource
-                .getMessage("message.toConfirm",
+                .getMessage("email.confirm.instructions",
                         null,
                         "To confirm your email, please click " +
                                 "the link below:",

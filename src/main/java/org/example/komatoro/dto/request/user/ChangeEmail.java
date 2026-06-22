@@ -4,10 +4,10 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 
 public record ChangeEmail(
-        @NotBlank(message = "Email is required")
-        @Email(message = "Email must be valid")
+        @NotBlank(message = "{validation.not_blank}")
+        @Email(message = "{validation.email}")
         String newEmail,
-        @NotBlank(message = "Password is required")
+        @NotBlank(message = "{validation.not_blank}")
         String password
 ) {
 }

@@ -7,7 +7,7 @@ public class TokenExpiredException extends BusinessException{
     public TokenExpiredException() {
         super(
                 "TOKEN_EXPIRED",
-                "Your token is expired",
+                "token.expired",
                 HttpStatus.BAD_REQUEST
         );
     }

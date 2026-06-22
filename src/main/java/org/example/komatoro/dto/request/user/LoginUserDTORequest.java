@@ -9,11 +9,11 @@ import jakarta.validation.constraints.NotBlank;
  * @param password
  */
 public record LoginUserDTORequest(
-        @NotBlank(message = "Email is required")
-        @Email(message = "Email must be valid")
+        @NotBlank(message = "{validation.not_blank}")
+        @Email(message = "{validation.email}")
         String email,
 
-        @NotBlank(message = "Password is required")
+        @NotBlank(message = "{validation.not_blank}")
         String password
 ) {
 }

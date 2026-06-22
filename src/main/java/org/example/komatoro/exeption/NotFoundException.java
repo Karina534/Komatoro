@@ -13,7 +13,8 @@ public class NotFoundException extends BusinessException{
     public NotFoundException(Long id, Class<?> clazz) {
         super(
                 "NOT_FOUND",
-                String.format("Object %s with ID %s not found", clazz, id),
+                "not.found",
+                new Object[]{id, clazz.getSimpleName()},
                 Map.of("id", id,
                         "class", clazz),
                 HttpStatus.NOT_FOUND
@@ -23,7 +24,8 @@ public class NotFoundException extends BusinessException{
     public NotFoundException(String detail, Class<?> clazz){
         super(
                 "NOT_FOUND_BY_DETAIL",
-                String.format("Object %s with detail %s not found", clazz, detail),
+                "not.found.by.detail",
+                new Object[]{detail, clazz.getSimpleName()},
                 Map.of("detail", detail,
                         "class", clazz),
                 HttpStatus.NOT_FOUND
@@ -33,7 +35,8 @@ public class NotFoundException extends BusinessException{
     public NotFoundException(Long id, LocalDate date, Class<?> clazz){
         super(
                 "NOT_FOUND",
-                String.format("Object %s with detail %s not found", clazz, id),
+                "not.found.by.detail",
+                new Object[]{id, clazz.getSimpleName()},
                 Map.of("detail", id,
                         "date", date,
                         "class", clazz),

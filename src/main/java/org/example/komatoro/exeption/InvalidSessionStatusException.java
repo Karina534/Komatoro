@@ -12,14 +12,17 @@ public class InvalidSessionStatusException extends BusinessException{
     public InvalidSessionStatusException(TomatoStatus status){
         super(
                 "INVALID_SESSION_STATUS",
-                String.format("You try to change session status on unsupported %s", status)
+                "session.unsupported_status",
+                new Object[]{status},
+                HttpStatus.CONFLICT
         );
     }
 
     public InvalidSessionStatusException(Long sessionId, TomatoStatus status){
         super(
                 "INVALID_SESSION_STATUS",
-                String.format("You try to change session status on unsupported %s", status),
+                "session.unsupported_status",
+                new Object[]{status},
                 Map.of("sessionId", sessionId,
                         "putStatus", status),
                 HttpStatus.CONFLICT

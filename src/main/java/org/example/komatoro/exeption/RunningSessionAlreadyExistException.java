@@ -11,7 +11,8 @@ public class RunningSessionAlreadyExistException extends BusinessException{
     public RunningSessionAlreadyExistException(Long sessionId, Long userId){
         super(
                 "RUNNING_SESSION_ALREADY_EXIST",
-                String.format("You can't start two sessions. Check if you already have running session, user %s", userId),
+                "session.running.exist",
+                new Object[]{},
                 Map.of("runningSessionId", sessionId,
                         "userId", userId),
                 HttpStatus.CONFLICT
@@ -21,14 +22,17 @@ public class RunningSessionAlreadyExistException extends BusinessException{
     public RunningSessionAlreadyExistException(Long userId){
         super(
                 "RUNNING_SESSION_ALREADY_EXIST",
-                String.format("You can't start two sessions. Check if you already have running session, user %s", userId)
+                "session.running.exist",
+                new Object[]{},
+                Map.of("userId", userId),
+                HttpStatus.CONFLICT
         );
     }
 
     public RunningSessionAlreadyExistException(){
         super(
                 "RUNNING_SESSION_ALREADY_EXIST",
-                "You can't start two sessions. Check if you already have running session"
+                "session.running.exist"
         );
     }
 }
