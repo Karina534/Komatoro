@@ -18,7 +18,6 @@ import org.example.komatoro.security.CustomUserDetails;
 import org.example.komatoro.security.jwt.TokenUser;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.context.MessageSource;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -42,7 +41,6 @@ public class UserService implements IUserService{
     private final ApplicationEventPublisher eventPublisher;
     private final IPhotoStorageService photoStorageService;
     private final IMailVerificationService mailVerificationService;
-    private final MessageSource messageSource;
 
     @Value("${app.base-url}")
     private String appUrl;
@@ -93,8 +91,7 @@ public class UserService implements IUserService{
             return ((CustomUserDetails) userDetails).getUserId();
 
         } else if (userDetails instanceof TokenUser){
-            User user = this.getUserFromUserDetails(userDetails);
-            return user.getId();
+            return Long.valueOf(userDetails.getUsername());
 
         } else {
             log.warn("UserDetails is not an instance of CustomUserDetails. Unable to extract user information.");
@@ -104,15 +101,15 @@ public class UserService implements IUserService{
 
     @Override
     public User getUserFromUserDetails(UserDetails userDetails){
-        return repository.findByEmail(userDetails.getUsername())
-                .orElseThrow(() -> new NotFoundException(userDetails.getUsername(), User.class));
+        Long userId = this.getUserIdFromUserDetails(userDetails);
+        return repository.findById(userId)
+                .orElseThrow(() -> new NotFoundException(userId, User.class));
     }
 
     @Override
     public String uploadPhoto(UserDetails userDetails, MultipartFile file) {
         validateFile(file);
-        User user = repository.findByEmail(userDetails.getUsername())
-                .orElseThrow(() -> new NotFoundException(userDetails.getUsername(), User.class));
+        User user = this.getUserFromUserDetails(userDetails);
 
         String name = photoStorageService.upload(file, user.getId());
 
@@ -130,8 +127,7 @@ public class UserService implements IUserService{
 
     @Override
     public PhotoDTO getPhoto(UserDetails userDetails) {
-        User user = repository.findByEmail(userDetails.getUsername())
-                .orElseThrow(() -> new NotFoundException(userDetails.getUsername(), User.class));
+        User user = this.getUserFromUserDetails(userDetails);
 
         String objectName = user.getAvatar();
         if (objectName != null) {
@@ -148,8 +144,7 @@ public class UserService implements IUserService{
 
     @Override
     public void removePhoto(UserDetails userDetails) {
-        User user = repository.findByEmail(userDetails.getUsername())
-                .orElseThrow(() -> new NotFoundException(userDetails.getUsername(), User.class));
+        User user = this.getUserFromUserDetails(userDetails);
 
         String objectName = user.getAvatar();
         if (objectName != null) {
@@ -162,8 +157,7 @@ public class UserService implements IUserService{
 
     @Override
     public String changeEmail(UserDetails userDetails, ChangeEmail changeEmail, Locale locale) {
-        User user = repository.findByEmail(userDetails.getUsername())
-                .orElseThrow(() -> new NotFoundException(userDetails.getUsername(), User.class));
+        User user = this.getUserFromUserDetails(userDetails);
         String newEmail = changeEmail.newEmail();
 
         if (newEmail.equals(user.getEmail())

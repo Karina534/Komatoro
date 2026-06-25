@@ -33,6 +33,19 @@ spring:
   messages:
     basename: i18n/messages
     encoding: UTF-8
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${CLIENT_ID}
+            client-secret: ${CLIENT_SECRET}
+            scope:
+              - profile
+              - email
+              - openid
+            redirect-uri: ${REDIRECT_URI}
+            authorization-grant-type: authorization_code
 
 server:
   port: 8080

@@ -39,7 +39,6 @@ public class MailVerificationService implements IMailVerificationService{
     @Value("${app.base-url}")
     private String appUrl;
 
-
     @Override
     public void confirmEmail(String token) {
         EmailVerificationToken verificationToken = emailVerificationTokenRepository.findByToken(token)
@@ -73,8 +72,9 @@ public class MailVerificationService implements IMailVerificationService{
 
     @Override
     public void resendEmailToken(UserDetails userDetails, String email, Locale locale) {
-        User user = userRepository.findByEmail(userDetails.getUsername())
-                .orElseThrow(() -> new NotFoundException(userDetails.getUsername(), User.class));
+        Long userId = Long.valueOf(userDetails.getUsername());
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new NotFoundException(userId, User.class));
 
         checkEmail(user, email);
         deletePendingTokenIfExist(user);
@@ -87,7 +87,7 @@ public class MailVerificationService implements IMailVerificationService{
         }
 
         eventPublisher.publishEvent(new OnResendEmailTokenEvent(email, token, appUrl, locale));
-        log.info("Resent verification email to {}", userDetails.getUsername());
+        log.info("Resent verification email to {}", email);
     }
 
     @Override

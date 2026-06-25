@@ -14,4 +14,5 @@ public interface IUserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmail(String email);
     boolean existsByEmail(String email);
     boolean existsByOverrideEmail(String overrideEmail);
+    Optional<User> findByGoogleSub(String googleSub);
 }

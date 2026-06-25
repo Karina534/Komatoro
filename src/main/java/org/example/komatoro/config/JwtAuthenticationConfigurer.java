@@ -2,8 +2,6 @@ package org.example.komatoro.config;
 
 import jakarta.servlet.http.HttpServletResponse;
 import org.example.komatoro.security.jwt.JwtToken;
-import org.example.komatoro.security.jwt.factory.DefaultAccessTokenFactory;
-import org.example.komatoro.security.jwt.factory.DefaultRefreshTokenFactory;
 import org.example.komatoro.security.jwt.filter.JwtAuthenticationConverter;
 import org.example.komatoro.security.jwt.filter.JwtLogoutFilter;
 import org.example.komatoro.security.jwt.filter.RefreshJwtTokenFilter;
@@ -35,9 +33,9 @@ public class JwtAuthenticationConfigurer
     private RequestMatcher requestMatcher = PathPatternRequestMatcher
             .withDefaults().matcher(HttpMethod.POST, "/api/users/login/token");
 
-    private Function<Authentication, JwtToken> refreshTokenFactory = new DefaultRefreshTokenFactory();
+    private Function<Authentication, JwtToken> refreshTokenFactory;
 
-    private Function<JwtToken, JwtToken> accessTokenFactory = new DefaultAccessTokenFactory();
+    private Function<JwtToken, JwtToken> accessTokenFactory;
 
     private Function<JwtToken, String> accessTokenSerializer = Objects::toString;
 
@@ -56,10 +54,8 @@ public class JwtAuthenticationConfigurer
 
     @Override
     public void configure(HttpSecurity builder) throws Exception {
-        var requestJwtTokenFilter = new RequestJwtTokenFilter();
+        var requestJwtTokenFilter = new RequestJwtTokenFilter(this.refreshTokenFactory, this.accessTokenFactory);
         requestJwtTokenFilter.setRequestMatcher(this.requestMatcher);
-        requestJwtTokenFilter.setRefreshTokenFactory(this.refreshTokenFactory);
-        requestJwtTokenFilter.setAccessTokenFactory(this.accessTokenFactory);
         requestJwtTokenFilter.setRefreshTokenSerializer(this.refreshTokenSerializer);
         requestJwtTokenFilter.setAccessTokenSerializer(this.accessTokenSerializer);
 
@@ -77,8 +73,7 @@ public class JwtAuthenticationConfigurer
             response.sendError(HttpServletResponse.SC_FORBIDDEN);
         });
 
-        var refreshJwtTokenFilter = new RefreshJwtTokenFilter(this.refreshTokenStringDeserializer);
-        refreshJwtTokenFilter.setAccessTokenFactory(this.accessTokenFactory);
+        var refreshJwtTokenFilter = new RefreshJwtTokenFilter(this.refreshTokenStringDeserializer, this.accessTokenFactory);
         refreshJwtTokenFilter.setAccessTokenSerializer(this.accessTokenSerializer);
 
         var jwtLogoutFilter = new JwtLogoutFilter(this.refreshTokenStringDeserializer, this.jdbcTemplate);

@@ -3,12 +3,14 @@ package org.example.komatoro.security.jwt.factory;
 import lombok.Getter;
 import lombok.Setter;
 import org.example.komatoro.security.jwt.JwtToken;
+import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.function.Function;
 
+@Component
 @Getter
 @Setter
 public class DefaultAccessTokenFactory implements Function<JwtToken, JwtToken> {
