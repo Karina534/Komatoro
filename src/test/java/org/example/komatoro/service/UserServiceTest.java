@@ -85,7 +85,7 @@ class UserServiceTest {
         testSettings.setLongBreakInterval(4);
 
         customUserDetails = new CustomUserDetails(testUser);
-        tokenUser = new TokenUser(USER_EMAIL, USER_EMAIL,
+        tokenUser = new TokenUser(USER_ID.toString(), USER_EMAIL,
                 Collections.singleton(new SimpleGrantedAuthority("ROLE_USER")), null);
     }
 
@@ -162,7 +162,7 @@ class UserServiceTest {
         String token = "change-token-123";
 
         try {
-            doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
+            doReturn(Optional.of(testUser)).when(repository).findById(USER_ID);
             doReturn(false).when(repository).existsByEmail(request.newEmail());
             doReturn(false).when(repository).existsByOverrideEmail(request.newEmail());
             doReturn(true).when(passwordEncoder).matches(PASSWORD, testUser.getPassword());
@@ -174,7 +174,7 @@ class UserServiceTest {
             assertThat(result).isEqualTo(request.newEmail());
             assertThat(testUser.getOverrideEmail()).isEqualTo(request.newEmail());
 
-            verify(repository).findByEmail(USER_EMAIL);
+            verify(repository).findById(USER_ID);
             verify(repository).existsByEmail(request.newEmail());
             verify(repository).existsByOverrideEmail(request.newEmail());
             verify(passwordEncoder).matches(PASSWORD, testUser.getPassword());
@@ -201,7 +201,7 @@ class UserServiceTest {
         String token = "change-token-124";
 
         try {
-            doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
+            doReturn(Optional.of(testUser)).when(repository).findById(USER_ID);
             doReturn(false).when(repository).existsByEmail(request.newEmail());
             doReturn(true).when(repository).existsByOverrideEmail(request.newEmail());
             doReturn(true).when(passwordEncoder).matches(PASSWORD, testUser.getPassword());
@@ -211,7 +211,7 @@ class UserServiceTest {
             String result = userService.changeEmail(customUserDetails, request, Locale.ENGLISH);
 
             assertThat(result).isEqualTo(request.newEmail());
-            verify(repository).findByEmail(USER_EMAIL);
+            verify(repository).findById(USER_ID);
             verify(repository).existsByEmail(request.newEmail());
             verify(repository).existsByOverrideEmail(request.newEmail());
             verify(passwordEncoder).matches(PASSWORD, testUser.getPassword());
@@ -228,13 +228,13 @@ class UserServiceTest {
     void changeEmail_EmailAlreadyUsed_ThrowException() {
         ChangeEmail request = new ChangeEmail("taken@mail.ru", PASSWORD);
 
-        doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
+        doReturn(Optional.of(testUser)).when(repository).findById(USER_ID);
         doReturn(true).when(repository).existsByEmail(request.newEmail());
 
         assertThatThrownBy(() -> userService.changeEmail(customUserDetails, request, Locale.ENGLISH))
                 .isInstanceOf(EmailAlreadyInUseException.class);
 
-        verify(repository).findByEmail(USER_EMAIL);
+        verify(repository).findById(USER_ID);
         verify(repository).existsByEmail(request.newEmail());
         verify(passwordEncoder, never()).matches(anyString(), anyString());
         verify(repository, never()).save(any(User.class));
@@ -247,14 +247,14 @@ class UserServiceTest {
     void changeEmail_OverrideEmailAlreadyUsed_ThrowException() {
         ChangeEmail request = new ChangeEmail("taken-override@mail.ru", PASSWORD);
 
-        doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
+        doReturn(Optional.of(testUser)).when(repository).findById(USER_ID);
         doReturn(false).when(repository).existsByEmail(request.newEmail());
         doReturn(true).when(repository).existsByOverrideEmail(request.newEmail());
 
         assertThatThrownBy(() -> userService.changeEmail(customUserDetails, request, Locale.ENGLISH))
                 .isInstanceOf(EmailAlreadyInUseException.class);
 
-        verify(repository).findByEmail(USER_EMAIL);
+        verify(repository).findById(USER_ID);
         verify(repository).existsByEmail(request.newEmail());
         verify(repository).existsByOverrideEmail(request.newEmail());
         verify(passwordEncoder, never()).matches(anyString(), anyString());
@@ -268,14 +268,14 @@ class UserServiceTest {
     void changeEmail_WrongPassword_ThrowException() {
         ChangeEmail request = new ChangeEmail("new@mail.ru", PASSWORD);
 
-        doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
+        doReturn(Optional.of(testUser)).when(repository).findById(USER_ID);
         doReturn(false).when(repository).existsByEmail(request.newEmail());
         doReturn(false).when(passwordEncoder).matches(PASSWORD, testUser.getPassword());
 
         assertThatThrownBy(() -> userService.changeEmail(customUserDetails, request, Locale.ENGLISH))
                 .isInstanceOf(WrongCredentials.class);
 
-        verify(repository).findByEmail(USER_EMAIL);
+        verify(repository).findById(USER_ID);
         verify(repository).existsByEmail(request.newEmail());
         verify(passwordEncoder).matches(PASSWORD, testUser.getPassword());
         verify(repository, never()).save(any(User.class));
@@ -383,12 +383,8 @@ class UserServiceTest {
     @Test
     @DisplayName("Должен успешно получить userId из TokenUser")
     void getUserIdFromUserDetails_TokenUser_ReturnUserId() {
-        doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
-
         Long result = userService.getUserIdFromUserDetails(tokenUser);
-
         assertThat(result).isEqualTo(USER_ID);
-        verify(repository).findByEmail(USER_EMAIL);
     }
 
     @Test
@@ -399,7 +395,7 @@ class UserServiceTest {
         assertThatThrownBy(() -> userService.getUserIdFromUserDetails(invalidDetails))
                 .isInstanceOf(RuntimeException.class);
 
-        verify(repository, never()).findByEmail(any());
+        verify(repository, never()).findById(any());
     }
 
     @Test
@@ -414,7 +410,7 @@ class UserServiceTest {
         );
         String objectName = "users/1/avatar";
 
-        doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
+        doReturn(Optional.of(testUser)).when(repository).findById(USER_ID);
         doReturn(objectName).when(photoStorageService).upload(file, USER_ID);
         doReturn(testUser).when(repository).save(testUser);
 
@@ -423,7 +419,7 @@ class UserServiceTest {
 
         // then
         assertThat(result).isEqualTo(objectName);
-        verify(repository).findByEmail(USER_EMAIL);
+        verify(repository).findById(USER_ID);
         verify(photoStorageService).upload(file, USER_ID);
         verify(repository).save(testUser);
     }
@@ -440,7 +436,7 @@ class UserServiceTest {
         );
         String objectName = "users/1/avatar";
 
-        doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
+        doReturn(Optional.of(testUser)).when(repository).findById(USER_ID);
         doReturn(objectName).when(photoStorageService).upload(file, USER_ID);
         doThrow(new RuntimeException("Failed to update user")).when(repository).save(testUser);
 
@@ -448,7 +444,7 @@ class UserServiceTest {
         assertThatThrownBy(() -> userService.uploadPhoto(customUserDetails, file))
                 .isInstanceOf(BusinessException.class);
 
-        verify(repository).findByEmail(USER_EMAIL);
+        verify(repository).findById(USER_ID);
         verify(photoStorageService).upload(file, USER_ID);
         verify(repository).save(testUser);
         verify(photoStorageService).remove(objectName);
@@ -470,7 +466,7 @@ class UserServiceTest {
         assertThatThrownBy(() -> userService.uploadPhoto(customUserDetails, file))
                 .isInstanceOf(UnsupportedFileType.class);
 
-        verify(repository, never()).findByEmail(any());
+        verify(repository, never()).findById(any());
         verify(photoStorageService, never()).upload(any(), any());
         verify(repository, never()).save(any());
         verify(photoStorageService, never()).remove(any());
@@ -485,7 +481,7 @@ class UserServiceTest {
         testUser.setAvatar(objectName);
         InputStream inputStream = new ByteArrayInputStream("fake image".getBytes());
 
-        doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
+        doReturn(Optional.of(testUser)).when(repository).findById(USER_ID);
         doReturn(inputStream).when(photoStorageService).get(objectName);
         doReturn("image/png").when(photoStorageService).getContentType(objectName);
 
@@ -497,7 +493,7 @@ class UserServiceTest {
         assertThat(response.contentType()).isEqualTo(expectedResponse.contentType());
         assertThat(response.inputStream()).isSameAs(inputStream);
 
-        verify(repository).findByEmail(USER_EMAIL);
+        verify(repository).findById(USER_ID);
         verify(photoStorageService).get(objectName);
         verify(photoStorageService).getContentType(objectName);
     }
@@ -507,14 +503,14 @@ class UserServiceTest {
     void getPhoto_UserWithoutPhoto_ReturnNull() {
         // given
         testUser.setAvatar(null);
-        doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
+        doReturn(Optional.of(testUser)).when(repository).findById(USER_ID);
 
         // when
         PhotoDTO response = userService.getPhoto(customUserDetails);
 
         // then
         assertNull(response);
-        verify(repository).findByEmail(USER_EMAIL);
+        verify(repository).findById(USER_ID);
         verify(photoStorageService, never()).get(any());
         verify(photoStorageService, never()).getContentType(any());
     }
@@ -526,7 +522,7 @@ class UserServiceTest {
         String objectName = "users/1/avatar";
         testUser.setAvatar(objectName);
 
-        doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
+        doReturn(Optional.of(testUser)).when(repository).findById(USER_ID);
         doReturn(null).when(photoStorageService).get(objectName);
 
         // when
@@ -534,7 +530,7 @@ class UserServiceTest {
 
         // then
         assertNull(response);
-        verify(repository).findByEmail(USER_EMAIL);
+        verify(repository).findById(USER_ID);
         verify(photoStorageService).get(objectName);
         verify(photoStorageService, never()).getContentType(any());
     }
@@ -546,13 +542,13 @@ class UserServiceTest {
         String objectName = "users/1/avatar";
         testUser.setAvatar(objectName);
 
-        doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
+        doReturn(Optional.of(testUser)).when(repository).findById(USER_ID);
 
         // when
         userService.removePhoto(customUserDetails);
 
         // then
-        verify(repository).findByEmail(USER_EMAIL);
+        verify(repository).findById(USER_ID);
         verify(photoStorageService).remove(objectName);
         verify(repository).save(testUser);
         assertThat(testUser.getAvatar()).isNull();
@@ -563,13 +559,13 @@ class UserServiceTest {
     void removePhoto_UserWithoutAvatar_DoNothing() {
         // given
         testUser.setAvatar(null);
-        doReturn(Optional.of(testUser)).when(repository).findByEmail(USER_EMAIL);
+        doReturn(Optional.of(testUser)).when(repository).findById(USER_ID);
 
         // when
         userService.removePhoto(customUserDetails);
 
         // then
-        verify(repository).findByEmail(USER_EMAIL);
+        verify(repository).findById(USER_ID);
         verify(photoStorageService, never()).remove(any());
         verify(repository, never()).save(any());
     }

@@ -44,6 +44,7 @@ class MailVerificationServiceTest {
     @Mock private ApplicationEventPublisher eventPublisher;
     @InjectMocks private MailVerificationService mailVerificationService;
 
+    private static final Long USER_ID = 1L;
     private final String appUrl = "http://localhost:8080";
 
     @BeforeEach
@@ -165,11 +166,10 @@ class MailVerificationServiceTest {
     @Test
     @DisplayName("Должен успешно отправить повторный токен на основную почту")
     void resendEmailToken_MainEmail_Success() {
-        User user = new User("Name", "name@mail.ru", "password", Role.USER);
+        User user = user("Name", "name@mail.ru", "password");
         user.setVerified(false);
-        UserDetails userDetails = mock(UserDetails.class);
-        when(userDetails.getUsername()).thenReturn(user.getEmail());
-        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        UserDetails userDetails = userDetails(user);
+        when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
         when(verificationTokenRepository.findByUserAndStatus(user, EmailTokenStatus.PENDING))
                 .thenReturn(Optional.empty());
 
@@ -182,18 +182,20 @@ class MailVerificationServiceTest {
         assertThat(captor.getValue().getAppUrl()).isEqualTo(appUrl);
         assertThat(captor.getValue().getLocale()).isEqualTo(Locale.ENGLISH);
         assertThat(captor.getValue().getSubject()).isEqualTo("Email verification");
-        verify(verificationTokenRepository).save(any(EmailVerificationToken.class));
+        ArgumentCaptor<EmailVerificationToken> tokenCaptor = ArgumentCaptor.forClass(EmailVerificationToken.class);
+        verify(verificationTokenRepository).save(tokenCaptor.capture());
+        assertThat(tokenCaptor.getValue().getUser()).isSameAs(user);
+        assertThat(tokenCaptor.getValue().getPurpose()).isEqualTo(EmailTokenPurpose.MAIN);
     }
 
     @Test
     @DisplayName("Должен успешно отправить токен на override email")
     void resendEmailToken_OverrideEmail_Success() {
-        User user = new User("Name", "name@mail.ru", "password", Role.USER);
+        User user = user("Name", "name@mail.ru", "password");
         user.setOverrideEmail("new@mail.ru");
         user.setVerified(false);
-        UserDetails userDetails = mock(UserDetails.class);
-        when(userDetails.getUsername()).thenReturn(user.getEmail());
-        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        UserDetails userDetails = userDetails(user);
+        when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
         when(verificationTokenRepository.findByUserAndStatus(user, EmailTokenStatus.PENDING))
                 .thenReturn(Optional.empty());
 
@@ -203,17 +205,19 @@ class MailVerificationServiceTest {
         verify(eventPublisher).publishEvent(captor.capture());
         assertThat(captor.getValue().getEmail()).isEqualTo("new@mail.ru");
         assertThat(captor.getValue().getAppUrl()).isEqualTo(appUrl);
-        verify(verificationTokenRepository).save(any(EmailVerificationToken.class));
+        ArgumentCaptor<EmailVerificationToken> tokenCaptor = ArgumentCaptor.forClass(EmailVerificationToken.class);
+        verify(verificationTokenRepository).save(tokenCaptor.capture());
+        assertThat(tokenCaptor.getValue().getUser()).isSameAs(user);
+        assertThat(tokenCaptor.getValue().getPurpose()).isEqualTo(EmailTokenPurpose.CHANGE);
     }
 
     @Test
     @DisplayName("Должен запретить повторную отправку на уже подтвержденную основную почту")
     void resendEmailToken_MainEmailAlreadyVerified_ThrowException() {
-        User user = new User("Name", "name@mail.ru", "password", Role.USER);
+        User user = user("Name", "name@mail.ru", "password");
         user.setVerified(true);
-        UserDetails userDetails = mock(UserDetails.class);
-        when(userDetails.getUsername()).thenReturn(user.getEmail());
-        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        UserDetails userDetails = userDetails(user);
+        when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
 
         assertThatThrownBy(() -> mailVerificationService.resendEmailToken(userDetails, user.getEmail(), Locale.ENGLISH))
                 .isInstanceOf(UserAlreadyVerified.class);
@@ -225,11 +229,10 @@ class MailVerificationServiceTest {
     @Test
     @DisplayName("Должен бросить RuntimeException для чужого email")
     void resendEmailToken_InvalidEmail_ThrowException() {
-        User user = new User("Name", "name@mail.ru", "password", Role.USER);
+        User user = user("Name", "name@mail.ru", "password");
         user.setOverrideEmail("new@mail.ru");
-        UserDetails userDetails = mock(UserDetails.class);
-        when(userDetails.getUsername()).thenReturn(user.getEmail());
-        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        UserDetails userDetails = userDetails(user);
+        when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
 
         assertThatThrownBy(() -> mailVerificationService.resendEmailToken(userDetails, "other@mail.ru", Locale.ENGLISH))
                 .isInstanceOf(RuntimeException.class);
@@ -263,13 +266,49 @@ class MailVerificationServiceTest {
     @DisplayName("Должен бросить NotFoundException, если пользователь не найден")
     void resendEmailToken_UserNotFound_ThrowException() {
         UserDetails userDetails = mock(UserDetails.class);
-        when(userDetails.getUsername()).thenReturn("missing@mail.ru");
-        when(userRepository.findByEmail("missing@mail.ru")).thenReturn(Optional.empty());
+        when(userDetails.getUsername()).thenReturn("404");
+        when(userRepository.findById(404L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> mailVerificationService.resendEmailToken(userDetails, "missing@mail.ru", Locale.ENGLISH))
                 .isInstanceOf(NotFoundException.class);
 
         verify(verificationTokenRepository, never()).save(any(EmailVerificationToken.class));
         verify(eventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    @DisplayName("Должен удалить старый pending токен перед повторной отправкой email verification")
+    void resendEmailToken_DeleteOldPendingTokenBeforeCreatingNewOne() {
+        User user = user("Name", "name@mail.ru", "password");
+        user.setVerified(false);
+        UserDetails userDetails = userDetails(user);
+        EmailVerificationToken oldToken = new EmailVerificationToken(
+                "old-token",
+                Instant.now().plusSeconds(60 * 5),
+                user,
+                EmailTokenPurpose.MAIN
+        );
+
+        when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+        when(verificationTokenRepository.findByUserAndStatus(user, EmailTokenStatus.PENDING))
+                .thenReturn(Optional.of(oldToken));
+
+        mailVerificationService.resendEmailToken(userDetails, user.getEmail(), Locale.ENGLISH);
+
+        verify(verificationTokenRepository).delete(oldToken);
+        verify(verificationTokenRepository).save(any(EmailVerificationToken.class));
+        verify(eventPublisher).publishEvent(any(OnResendEmailTokenEvent.class));
+    }
+
+    private User user(String username, String email, String password) {
+        User user = new User(username, email, password, Role.USER);
+        user.setId(USER_ID);
+        return user;
+    }
+
+    private UserDetails userDetails(User user) {
+        UserDetails userDetails = mock(UserDetails.class);
+        when(userDetails.getUsername()).thenReturn(String.valueOf(user.getId()));
+        return userDetails;
     }
 }
