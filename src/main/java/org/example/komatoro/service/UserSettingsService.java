@@ -1,6 +1,7 @@
 package org.example.komatoro.service;
 
 import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
 import org.example.komatoro.dto.request.userSettings.UserSettingsDTORequest;
 import org.example.komatoro.dto.response.userSettings.UserSettingsDTOResponse;
 import org.example.komatoro.exeption.NotFoundException;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Transactional
+@Slf4j
 @Service
 public class UserSettingsService implements IUserSettingsService{
     private final IUserSettingsRepository repository;
@@ -56,6 +58,7 @@ public class UserSettingsService implements IUserSettingsService{
             fromRepo.setLongBreakInterval(settings.longBreakInterval());
         }
 
+        log.info("Updated user settings for userId {}", userId);
         return repository.save(fromRepo);
     }
 
@@ -65,6 +68,7 @@ public class UserSettingsService implements IUserSettingsService{
                 .orElseThrow(() -> new NotFoundException(userId, UserSettings.class));
 
         repository.delete(fromRepo);
+        log.info("Deleted user settings for userId {}", userId);
     }
 
     private UserSettingsDTOResponse convertToResponseDTO(UserSettings settings){

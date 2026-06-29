@@ -13,8 +13,8 @@ public record StartTomatoSessionDTORequest(
         Long taskId,
 
         // Может быть null, тогда берем из настроек пользователя
-        @Min(value = 2)
-        @Max(value = 480)
+        @Min(value = 2, message = "{validation.minutes.min}")
+        @Max(value = 480, message = "{validation.minutes.max}")
         Integer intendedMinutes
 ) {
 }

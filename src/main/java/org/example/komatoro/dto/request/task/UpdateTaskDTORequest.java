@@ -9,10 +9,10 @@ import jakarta.validation.constraints.Size;
  * @param isActive
  */
 public record UpdateTaskDTORequest(
-        @Size(min = 1, max = 200, message = "Title must be between {min} and {max} characters")
+        @Size(min = 1, max = 200, message = "{validation.size.between}")
         String title,
 
-        @Size(max = 2000, message = "Description must be at most {max} characters")
+        @Size(max = 2000, message = "{validation.size.max}")
         String description,
 
         Boolean isActive

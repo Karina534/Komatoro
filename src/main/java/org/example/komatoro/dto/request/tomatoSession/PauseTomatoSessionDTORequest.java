@@ -11,7 +11,7 @@ import java.time.Instant;
  */
 public record PauseTomatoSessionDTORequest(
         Long sessionId,
-        @NotNull(message = "Paused time is required")
+        @NotNull(message = "{validation.not_null}")
         Instant pausedTime
 ) {
 }

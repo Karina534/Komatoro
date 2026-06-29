@@ -6,11 +6,16 @@ import com.nimbusds.jose.crypto.DirectEncrypter;
 import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jose.crypto.MACVerifier;
 import com.nimbusds.jose.jwk.OctetSequenceKey;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.example.komatoro.security.jwt.serializer.AccessTokenSerializer;
 import org.example.komatoro.security.jwt.serializer.JwtAccessTokenJwsStringDeserializer;
 import org.example.komatoro.security.jwt.serializer.JwtRefreshTokenJweStringDeserializer;
 import org.example.komatoro.security.jwt.serializer.RefreshTokenSerializer;
+import org.example.komatoro.security.jwt.factory.DefaultAccessTokenFactory;
+import org.example.komatoro.security.jwt.factory.DefaultRefreshTokenFactory;
+import org.example.komatoro.security.oauth.GoogleOAuth2SuccessHandler;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -23,6 +28,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -52,18 +58,36 @@ public class SecurityConfig {
     private final BasicAuthenticationEntryPoint basicAuthenticationEntryPoint = new BasicAuthenticationEntryPoint();
 
     @Bean
+    public AccessTokenSerializer accessTokenSerializer(@Value("${jwt.access-token-key}") String accessTokenKey)
+            throws ParseException, JOSEException {
+        return new AccessTokenSerializer(
+                new MACSigner(OctetSequenceKey.parse(accessTokenKey))
+        );
+    }
+
+    @Bean
+    public RefreshTokenSerializer refreshTokenSerializer(@Value("${jwt.refresh-token-key}") String refreshTokenKey)
+            throws ParseException, JOSEException {
+        return new RefreshTokenSerializer(
+                new DirectEncrypter(OctetSequenceKey.parse(refreshTokenKey))
+        );
+    }
+
+    @Bean
     public JwtAuthenticationConfigurer jwtConfigurer(
             @Value("${jwt.access-token-key}") String accessTokenKey,
             @Value("${jwt.refresh-token-key}") String refreshTokenKey,
-            JdbcTemplate jdbcTemplate
+            JdbcTemplate jdbcTemplate,
+            DefaultAccessTokenFactory accessTokenFactory,
+            DefaultRefreshTokenFactory refreshTokenFactory,
+            AccessTokenSerializer accessTokenSerializer,
+            RefreshTokenSerializer refreshTokenSerializer
     ) throws ParseException, JOSEException {
         return new JwtAuthenticationConfigurer()
-                .accessTokenSerializer(new AccessTokenSerializer(
-                        new MACSigner(OctetSequenceKey.parse(accessTokenKey))
-                ))
-                .refreshTokenSerializer(new RefreshTokenSerializer(
-                        new DirectEncrypter(OctetSequenceKey.parse(refreshTokenKey))
-                ))
+                .accessTokenFactory(accessTokenFactory)
+                .refreshTokenFactory(refreshTokenFactory)
+                .accessTokenSerializer(accessTokenSerializer)
+                .refreshTokenSerializer(refreshTokenSerializer)
                 .accessTokenStringDeserializer(new JwtAccessTokenJwsStringDeserializer(
                         new MACVerifier(OctetSequenceKey.parse(accessTokenKey))
                 ))
@@ -71,6 +95,18 @@ public class SecurityConfig {
                         new DirectDecrypter(OctetSequenceKey.parse(refreshTokenKey))
                 ))
                 .jdbcTemplate(jdbcTemplate);
+    }
+
+    @Bean
+    @Order(0)
+    public SecurityFilterChain oauthChain(HttpSecurity http, GoogleOAuth2SuccessHandler successHandler) throws Exception{
+        return http
+                .securityMatcher("/oauth2/**", "/login/oauth2/**")
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
+                .authorizeHttpRequests(oauth -> oauth.anyRequest().permitAll())
+                .oauth2Login(oauth -> oauth.successHandler(successHandler))
+                .build();
     }
 
     @Bean
@@ -117,7 +153,7 @@ public class SecurityConfig {
                     .csrf(AbstractHttpConfigurer::disable)
                     .httpBasic(AbstractHttpConfigurer::disable)
                     .authorizeHttpRequests(authorize -> authorize
-                            .requestMatchers("/api/v1/users/registration", "/error").permitAll()
+                            .requestMatchers("/api/v1/users/registration", "/api/v1/users/email/confirm", "/error").permitAll()
                             .requestMatchers("/swagger-ui/**").permitAll()
                             .anyRequest().hasAnyAuthority("ROLE_USER", "ROLE_ADMIN"))
                     .with(jwtAuthenticationConfigurer, Customizer.withDefaults())

@@ -11,7 +11,8 @@ public class SessionParametrValidationException extends BusinessException {
     public SessionParametrValidationException(String param){
         super(
                 "INVALID_SESSION_PARAMETER",
-                String.format("You try to update entity with unsupported parameter %s ", param),
+                "session.invalid_parameter",
+                new Object[]{param},
                 Map.of("param", param),
                 HttpStatus.UNPROCESSABLE_ENTITY
         );

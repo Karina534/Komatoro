@@ -9,7 +9,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.Setter;
 import org.example.komatoro.security.jwt.JwtToken;
 import org.example.komatoro.security.jwt.TokensResponse;
-import org.example.komatoro.security.jwt.factory.DefaultAccessTokenFactory;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
@@ -23,25 +22,25 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
+@Setter
 public class RefreshJwtTokenFilter extends OncePerRequestFilter {
-    @Setter
     private RequestMatcher requestMatcher = PathPatternRequestMatcher
             .withDefaults().matcher(HttpMethod.POST, "/auth/refresh/token");
 
-    @Setter
-    private Function<JwtToken, JwtToken> accessTokenFactory = new DefaultAccessTokenFactory();
+    private Function<JwtToken, JwtToken> accessTokenFactory;
 
-    @Setter
     private Function<JwtToken, String> accessTokenSerializer = Objects::toString;
 
-    @Setter
     private Function<String, JwtToken> refreshTokenDeserializer;
 
-    @Setter
     private ObjectMapper objectMapper = new ObjectMapper();
 
-    public RefreshJwtTokenFilter(Function<String, JwtToken> refreshTokenDeserializer) {
+    public RefreshJwtTokenFilter(
+            Function<String, JwtToken> refreshTokenDeserializer,
+            Function<JwtToken, JwtToken> accessTokenFactory
+    ) {
         this.refreshTokenDeserializer = refreshTokenDeserializer;
+        this.accessTokenFactory = accessTokenFactory;
     }
 
     @Override

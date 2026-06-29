@@ -10,8 +10,6 @@ import lombok.Getter;
 import lombok.Setter;
 import org.example.komatoro.security.jwt.JwtToken;
 import org.example.komatoro.security.jwt.TokensResponse;
-import org.example.komatoro.security.jwt.factory.DefaultAccessTokenFactory;
-import org.example.komatoro.security.jwt.factory.DefaultRefreshTokenFactory;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
@@ -39,11 +37,11 @@ public class RequestJwtTokenFilter extends OncePerRequestFilter {
 
     @Getter
     @Setter
-    private Function<Authentication, JwtToken> refreshTokenFactory = new DefaultRefreshTokenFactory();
+    private Function<Authentication, JwtToken> refreshTokenFactory;
 
     @Getter
     @Setter
-    private Function<JwtToken, JwtToken> accessTokenFactory = new DefaultAccessTokenFactory();
+    private Function<JwtToken, JwtToken> accessTokenFactory;
 
     @Getter
     @Setter
@@ -55,18 +53,23 @@ public class RequestJwtTokenFilter extends OncePerRequestFilter {
 
     private ObjectMapper objectMapper = new ObjectMapper();
 
+    public RequestJwtTokenFilter(
+            Function<Authentication, JwtToken> refreshTokenFactory,
+            Function<JwtToken, JwtToken> accessTokenFactory
+    ) {
+        this.refreshTokenFactory = refreshTokenFactory;
+        this.accessTokenFactory = accessTokenFactory;
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
-        System.out.println("------------------------------------");
+
         if (this.requestMatcher.matches(request)){
-            System.out.println("Request matches for jwt: " + request);
             if (this.securityContextRepository.containsContext(request)){
                 var context = securityContextRepository.loadDeferredContext(request).get();
-                System.out.println("Authentication: " + context.getAuthentication());
                 if (context != null && !(context.getAuthentication() instanceof AnonymousAuthenticationToken)){
 
                     var authentication = context.getAuthentication();
-                    System.out.println("Start making tokens");
                     var refreshToken = this.refreshTokenFactory.apply(authentication);
                     var accessToken = this.accessTokenFactory.apply(refreshToken);
 

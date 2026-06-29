@@ -37,6 +37,10 @@ public class UserDailyStats extends BaseEntity{
     @Column(name = "focus_minutes", nullable = false)
     private Integer focusMinutes = 0;
 
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version = 0L;
+
     public UserDailyStats() {
     }
 

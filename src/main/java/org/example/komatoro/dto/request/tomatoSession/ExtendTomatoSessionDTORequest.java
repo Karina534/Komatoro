@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Min;
  * @param addMinutes
  */
 public record ExtendTomatoSessionDTORequest(
-        @Min(value = 1)
+        @Min(value = 1, message = "{validation.minutes.min}")
         Integer addMinutes
 ) {
 }

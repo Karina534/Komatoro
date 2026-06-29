@@ -8,7 +8,7 @@ import org.example.komatoro.model.TomatoStatus;
  * @param status - статус, который будет установлен для томата. Может быть INTERRUPTED или COMPLETED
  */
 public record FinishTomatoSessionDTORequest(
-        @NotNull(message = "Type is required. Can be INTERRUPTED and COMPLETED")
+        @NotNull(message = "{validation.tomato.status.required}")
         TomatoStatus status
 ) {
 }

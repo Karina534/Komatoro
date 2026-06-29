@@ -6,7 +6,7 @@ public class OwningDeniedException extends BusinessException{
     public OwningDeniedException(){
         super(
                 "FORBIDDEN_RESOURCE",
-                "User try to get not his own resource",
+                "forbidden",
                 HttpStatus.FORBIDDEN
         );
     }

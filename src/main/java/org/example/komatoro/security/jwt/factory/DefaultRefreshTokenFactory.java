@@ -5,6 +5,7 @@ import lombok.Setter;
 import org.example.komatoro.security.jwt.JwtToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
 
+@Component
 @Getter
 @Setter
 public class DefaultRefreshTokenFactory implements Function<Authentication, JwtToken> {

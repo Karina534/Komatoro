@@ -11,20 +11,20 @@ import jakarta.validation.constraints.Min;
  * @param longBreakInterval
  */
 public record UserSettingsDTORequest(
-        @Min(value = 10, message = "PomodoroMinutes must be at least {value} minutes")
-        @Max(value = 480, message = "PomodoroMinutes must be at most {value} minutes")
+        @Min(value = 10, message = "{validation.minutes.min}")
+        @Max(value = 480, message = "{validation.minutes.max}")
         Integer pomodoroMinutes,
 
-        @Min(value = 5, message = "LongBreakMinutes must be at least {value} minutes")
-        @Max(value = 240, message = "LongBreakMinutes must be at most {value} minutes")
+        @Min(value = 5, message = "{validation.minutes.min}")
+        @Max(value = 240, message = "{validation.minutes.max}")
         Integer longBreakMinutes,
 
-        @Min(value = 5, message = "ShortBreakMinutes must be at least {value} minutes")
-        @Max(value = 120, message = "ShortBreakMinutes must be at most {value} minutes")
+        @Min(value = 5, message = "{validation.minutes.min}")
+        @Max(value = 120, message = "{validation.minutes.max}")
         Integer shortBreakMinutes,
 
-        @Min(value = 2, message = "LongBreakInterval must be at least {value}")
-        @Max(value = 24, message = "LongBreakInterval must be at most {value}")
+        @Min(value = 2, message = "{validation.value.min}")
+        @Max(value = 24, message = "{validation.value.max}")
         Integer longBreakInterval
 ) {
 }

@@ -44,12 +44,29 @@ public class User extends BaseEntity{
     @Column(name = "role", nullable = false)
     private Role role = Role.USER;
 
+    @Setter
+    @Column(name = "avatar")
+    private String avatar;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
     @Setter
     @Column(name = "verified", nullable = false)
     private boolean verified = false;
+
+    @Setter
+    @Column(name = "override_email", unique = true)
+    private String overrideEmail;
+
+    @Setter
+    @Column(name = "google_sub", unique = true)
+    private String googleSub;
+
+    @Setter
+    @Enumerated(EnumType.STRING)
+    @Column(name = "auth_provider")
+    private AuthProvider provider = AuthProvider.LOCAL;
 
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private List<UserDailyStats> dailyStats = new ArrayList<>();
@@ -65,6 +82,16 @@ public class User extends BaseEntity{
         this.email = email;
         this.password = password;
         this.role = role;
+    }
+
+    public User(String username, String email, String password, Role role, boolean verified, String googleSub, AuthProvider provider) {
+        this.username = username;
+        this.email = email;
+        this.password = password;
+        this.role = role;
+        this.verified = verified;
+        this.googleSub = googleSub;
+        this.provider = provider;
     }
 
     @PrePersist
