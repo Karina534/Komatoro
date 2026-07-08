@@ -1,0 +1,74 @@
+spring:
+  application:
+    name: Komatoro-Identity
+  datasource:
+    username: ${IDENTITY_DB_USERNAME}
+    url: ${IDENTITY_DB_URL}
+    password: ${IDENTITY_DB_PASSWORD}
+  profiles:
+    active: dev
+  jpa:
+    show-sql: true
+    hibernate:
+      ddl-auto: update
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    default-schema: public
+    user: ${IDENTITY_DB_USERNAME}
+    password: ${IDENTITY_DB_PASSWORD}
+  mail:
+    host: localhost
+    port: 1025
+    username: Komatoro
+    password: test
+    from: ${EMAIL_USERNAME}
+    properties:
+      mail:
+        smtp:
+          auth: false
+          starttls:
+            enable: false
+  servlet:
+    multipart:
+      max-request-size: 512KB
+  messages:
+    basename: i18n/messages
+    encoding: UTF-8
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${CLIENT_ID}
+            client-secret: ${CLIENT_SECRET}
+            scope:
+              - profile
+              - email
+              - openid
+            redirect-uri: ${REDIRECT_URI}
+            authorization-grant-type: authorization_code
+server:
+  port: 8081
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+
+debug: true
+
+jwt:
+  access-token-key: ${JWT_ACCESS_KEY}
+  refresh-token-key: ${JWT_REFRESH_KEY}
+
+s3:
+  endpoint: 'http://localhost:9000'
+  access-key: ${MINIO_ROOT_USER}
+  secret-key: ${MINIO_ROOT_PASSWORD}
+  bucket-name: photos
+  region: us-east-1
+
+app:
+  base-url: 'http://localhost:8081'
+  email-confirm-url: '/api/v1/users/email/confirm'
